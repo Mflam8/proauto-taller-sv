@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import SidebarNav from "@/components/layout/SidebarNav";
 import { base44 } from "@/api/base44Client";
 import {
   LayoutDashboard,
@@ -17,7 +18,6 @@ import {
   Menu,
   X,
   LogOut,
-  ChevronRight,
   FolderOpen,
   LayoutGrid,
   Receipt,
@@ -28,7 +28,7 @@ import {
   FlaskConical
 } from "lucide-react";
 import {
-  esDueno, puedeVerPagina, paginaInicio, nombrePerfil, rolEfectivo, puede,
+  esDueno, puedeVerPagina, paginaInicio, nombrePerfil, rolEfectivo,
   PERFILES_ACCESO, leerPerfilSimulado, guardarPerfilSimulado, usuarioSimulado,
 } from "@/lib/permissions";
 import { Navigate } from "react-router-dom";
@@ -38,9 +38,6 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
   SidebarHeader,
   SidebarFooter,
   SidebarProvider,
@@ -51,7 +48,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 const navigationItems = [
   { title: "Mi Taller", url: "/MiTaller", icon: Clock },
-  { title: "Mis trabajos", url: "/MisTrabajos", icon: ClipboardList, roles: ["tecnico"] },
   {
     title: "Tablero Diario",
     url: "/OperacionDiaria",
@@ -240,39 +236,12 @@ export default function Layout({ children, currentPageName }) {
                 Navegación
               </SidebarGroupLabel>
               <SidebarGroupContent>
-                <SidebarMenu>
-                  {navigationItems.filter((item) => {
-                    if (!puedeVerPagina(usuarioVista, item.url.slice(1))) return false;
-                    if (item.soloDueno && !esDueno(usuarioVista)) return false;
-                    if (item.caps && !item.caps.some((c) => puede(usuarioVista, c))) return false;
-                    if (item.roles && miRol !== "admin" && !item.roles.includes(miRol)) return false;
-                    return true;
-                  }).map((item) => {
-                    const isActive = location.pathname === item.url;
-                    return (
-                      <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton 
-                          asChild 
-                          className={`
-                            group relative overflow-hidden rounded-xl mb-1 transition-all duration-300
-                            ${isActive 
-                              ? 'bg-gradient-to-r from-[#E31E24] to-[#B71C1C] text-white shadow-md' 
-                              : 'hover:bg-gray-50 text-gray-700'
-                            }
-                          `}
-                        >
-                          <Link to={item.url} className="flex items-center gap-3 px-4 py-3">
-                            <item.icon className={`w-5 h-5 transition-transform duration-300 ${isActive ? 'scale-110' : 'group-hover:scale-110'}`} />
-                            <span className="font-medium text-sm">{item.title}</span>
-                            {isActive && (
-                              <ChevronRight className="w-4 h-4 ml-auto" />
-                            )}
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
+                <SidebarNav
+                  items={navigationItems}
+                  usuarioVista={usuarioVista}
+                  miRol={miRol}
+                  pathname={location.pathname}
+                />
               </SidebarGroupContent>
             </SidebarGroup>
           </SidebarContent>
@@ -333,10 +302,21 @@ export default function Layout({ children, currentPageName }) {
         </Sidebar>
 
         <main className="flex-1 flex flex-col bg-[#F5F5F5]">
-          <header className="bg-white border-b border-gray-200 px-6 py-4 shadow-sm lg:hidden">
-            <div className="flex items-center gap-4">
-              <SidebarTrigger className="hover:bg-gray-100 p-2 rounded-lg transition-all duration-200" />
-              <h1 className="text-xl font-bold text-gray-900">PROAUTO Taller</h1>
+          <header className="border-b border-gray-200 bg-white px-3 py-2 shadow-sm lg:hidden">
+            <div className="flex items-center gap-2">
+              <SidebarTrigger className="h-11 w-11 shrink-0 rounded-xl text-gray-700 hover:bg-gray-100" />
+              <div className="min-w-0 flex-1 leading-tight">
+                <p className="truncate text-sm font-bold text-gray-900">PROAUTO Taller SV</p>
+                <p className="truncate text-[11px] font-medium text-[#E31E24]">{nombrePerfil(usuarioVista)}</p>
+              </div>
+              {puedeVerPagina(usuarioVista, "Expedientes") && (
+                <Link
+                  to="/Expedientes"
+                  className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#E31E24] to-[#B71C1C] px-3 text-sm font-semibold text-white shadow-sm active:opacity-90"
+                >
+                  <FolderOpen className="h-4 w-4" /> Expedientes
+                </Link>
+              )}
             </div>
           </header>
 
