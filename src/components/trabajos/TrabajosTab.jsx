@@ -12,6 +12,11 @@ import FotoRecepcion from "@/components/inspeccion/FotoRecepcion";
 import { puedeDefinirCostos } from "@/lib/permissions";
 
 const TIPOS = ["Mano de Obra", "Mano de Obra Pintura", "Repuesto", "Insumo", "Diagnóstico", "Otro"];
+const lineasGastoRepuesto = (g) => Array.isArray(g?.detalles_repuestos) && g.detalles_repuestos.length
+  ? g.detalles_repuestos
+  : (g?.trabajo_id ? [{ trabajo_id: g.trabajo_id, costo_total: g.monto, descripcion: g.concepto, cantidad: 1 }] : []);
+const gastoParaTrabajo = (gastos, trabajoId) => gastos.find((g) => lineasGastoRepuesto(g).some((d) => d.trabajo_id === trabajoId)) || null;
+const costoTrabajoEnGasto = (gasto, trabajoId) => lineasGastoRepuesto(gasto).filter((d) => d.trabajo_id === trabajoId).reduce((s, d) => s + (Number(d.costo_total) || 0), 0);
 
 const estadoColor = {
   "Pendiente": "bg-yellow-100 text-yellow-800",
@@ -230,7 +235,7 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
   };
 
   const abrirCompraProveedor = (trabajo) => {
-    const existente = gastosRepuestos.find((g) => g.trabajo_id === trabajo.id) || null;
+    const existente = gastoParaTrabajo(gastosRepuestos, trabajo.id);
     setGastoCompra(existente);
     setCompraInicial({
       categoria: "Repuestos",
@@ -374,15 +379,15 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
               {t.tecnico_nombre && <p className="text-xs text-gray-500 mt-0.5">Técnico: {t.tecnico_nombre}</p>}
               <p className="text-xs text-gray-500">{t.cantidad} × ${(t.precio_unitario || 0).toFixed(2)} = <span className="font-semibold text-gray-800">${(t.subtotal || 0).toFixed(2)}</span></p>
               {t.tipo === "Repuesto" && puedeVerGastos && (() => {
-                const compra = gastosRepuestos.find((g) => g.trabajo_id === t.id);
+                const compra = gastoParaTrabajo(gastosRepuestos, t.id);
                 if (!compra) return null;
-                const costo = Number(compra.monto) || 0;
+                const costo = costoTrabajoEnGasto(compra, t.id);
                 return <p className="mt-1 rounded-md bg-emerald-50 px-2 py-1 text-xs text-emerald-800">Costo proveedor: ${costo.toFixed(2)} · Margen bruto estimado: ${((Number(t.subtotal) || 0) - costo).toFixed(2)} · {compra.proveedor || "Proveedor"}</p>;
               })()}
               {t.tipo === "Repuesto" && esSupervisor && (
                 <Button size="sm" variant="outline" className="mt-2 min-h-9 gap-1 text-xs" onClick={() => abrirCompraProveedor(t)}>
                   <Receipt className="h-3.5 w-3.5" />
-                  {gastosRepuestos.some((g) => g.trabajo_id === t.id) ? "Editar costo del proveedor" : "Registrar compra al proveedor"}
+                  {gastoParaTrabajo(gastosRepuestos, t.id) ? "Editar factura del proveedor" : "Registrar compra al proveedor"}
                 </Button>
               )}
               {t.precio_ajustado_por && <p className="text-[11px] text-green-700 mt-1">Revisado por: {t.precio_ajustado_por}{t.motivo_ajuste_precio ? ` · ${t.motivo_ajuste_precio}` : ""}</p>}
