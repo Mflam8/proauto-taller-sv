@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { esAdmin, esDueno, puede } from "@/lib/permissions";
+import { esAdmin, esDueno, puede, puedeVerPagina } from "@/lib/permissions";
 import HistorialAsistencia from "@/components/asistencia/HistorialAsistencia";
 import {
   LogIn, LogOut, MapPin, Wrench, Loader2, Clock, Coffee,
   Play, CheckCircle2, Users, Save, AlertTriangle, CheckCircle,
+  FolderOpen, ChevronRight,
 } from "lucide-react";
 
 const hoySV = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/El_Salvador" });
@@ -167,13 +169,30 @@ export default function MiTaller() {
   };
 
   const activos = misTrabajos.filter((t) => t.estado !== "Completado");
+  const puedeVerExpedientes = puedeVerPagina(user, "Expedientes");
 
   return (
-    <div className="p-4 md:p-6 max-w-3xl mx-auto space-y-6">
+    <div className="mx-auto w-full max-w-3xl space-y-5 p-4 pb-10 md:p-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Mi Taller</h1>
         <p className="text-sm text-gray-500">Hola {user?.full_name?.split(" ")[0] || ""}, registra tu asistencia y avanza tus trabajos.</p>
       </div>
+
+      {puedeVerExpedientes && (
+        <Link
+          to="/Expedientes"
+          className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#E31E24] to-[#B71C1C] p-4 text-white shadow-md transition active:scale-[0.99]"
+        >
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20">
+            <FolderOpen className="h-6 w-6" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold leading-tight">Expedientes</p>
+            <p className="text-xs text-white/85">Vehículos en taller y sus avances</p>
+          </div>
+          <ChevronRight className="h-5 w-5 shrink-0" />
+        </Link>
+      )}
 
       {/* Mensaje de resultado */}
       {mensaje && (
@@ -232,8 +251,8 @@ export default function MiTaller() {
           </div>
 
           {soyDueno && (
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 border p-3">
-              <div className="text-xs text-gray-600">
+            <div className="flex flex-col gap-3 rounded-xl bg-gray-50 border p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 text-xs text-gray-600">
                 <p className="font-semibold text-gray-800">Ubicación del taller</p>
                 <p>
                   {config[0]?.latitud != null
@@ -241,7 +260,7 @@ export default function MiTaller() {
                     : "Sin configurar: los empleados no pueden marcar asistencia"}
                 </p>
               </div>
-              <Button size="sm" variant="outline" onClick={guardarUbicacion} disabled={guardandoUbicacion} className="gap-2 shrink-0">
+              <Button size="sm" variant="outline" onClick={guardarUbicacion} disabled={guardandoUbicacion} className="h-10 w-full shrink-0 gap-2 sm:w-auto">
                 {guardandoUbicacion ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 Guardar desde aquí
               </Button>
@@ -266,9 +285,9 @@ export default function MiTaller() {
               {diaTodos
                 .sort((a, b) => new Date(a.fecha_hora) - new Date(b.fecha_hora))
                 .map((r) => (
-                  <div key={r.id} className="flex items-center justify-between text-sm p-2 rounded-lg bg-gray-50">
-                    <span className="font-medium text-gray-800">{r.empleado_nombre || r.empleado_email}</span>
-                    <span className="flex items-center gap-2 text-gray-600">
+                  <div key={r.id} className="flex items-center justify-between gap-2 rounded-lg bg-gray-50 p-2 text-sm">
+                    <span className="min-w-0 truncate font-medium text-gray-800">{r.empleado_nombre || r.empleado_email}</span>
+                    <span className="flex shrink-0 items-center gap-2 text-gray-600">
                       <Badge className={r.tipo === "Entrada" ? "bg-green-100 text-green-800" : "bg-gray-200 text-gray-700"}>{r.tipo}</Badge>
                       {horaSV(r.fecha_hora)}
                     </span>
@@ -302,7 +321,7 @@ export default function MiTaller() {
                 <div key={t.id} className="p-3 bg-gray-50 rounded-xl border">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-medium text-sm text-gray-900">{t.descripcion}</p>
+                      <p className="break-words font-medium text-sm text-gray-900">{t.descripcion}</p>
                       <p className="text-xs text-gray-500 mt-0.5">{t.tipo}</p>
                     </div>
                     <Badge className={`text-xs shrink-0 ${estadoColor[t.estado] || ""}`}>{t.estado}</Badge>

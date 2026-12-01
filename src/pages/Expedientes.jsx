@@ -78,7 +78,7 @@ export default function Expedientes() {
   const listos = expedientes.filter(e => e.estado_interno === "Listo para Entrega").length;
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:p-6">
+    <div className="mx-auto w-full max-w-7xl px-3 py-4 pb-10 sm:p-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
@@ -102,7 +102,7 @@ export default function Expedientes() {
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <Input placeholder="Buscar por expediente, cliente, placa..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
+          <Input placeholder="Buscar por expediente, cliente, placa..." className="h-11 pl-9 text-base sm:text-sm" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
       </div>
 
@@ -112,7 +112,7 @@ export default function Expedientes() {
           <button
             key={estado}
             onClick={() => setFiltroEstado(estado)}
-            className={`min-h-9 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-medium transition-all ${filtroActual === estado ? "bg-[#E31E24] text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
+            className={`min-h-10 shrink-0 whitespace-nowrap rounded-full px-3.5 text-xs font-medium transition-all ${filtroActual === estado ? "bg-[#E31E24] text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
           >
             {estado}
             {estado !== "Todos" && (
