@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Search, FolderOpen, Car, User, Clock, AlertCircle } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -106,20 +107,36 @@ export default function Expedientes() {
         </div>
       </div>
 
-      {/* Tabs de estado */}
-      <div className="-mx-3 mb-5 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
-        {ESTADOS.slice(0, 8).map(estado => (
-          <button
-            key={estado}
-            onClick={() => setFiltroEstado(estado)}
-            className={`min-h-10 shrink-0 whitespace-nowrap rounded-full px-3.5 text-xs font-medium transition-all ${filtroActual === estado ? "bg-[#E31E24] text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
-          >
-            {estado}
-            {estado !== "Todos" && (
-              <span className="ml-1">({expedientes.filter(e => e.estado_interno === estado).length})</span>
-            )}
-          </button>
-        ))}
+      {/* Filtros de estado: selector cómodo en móvil y accesos directos en pantallas grandes */}
+      <div className="mb-5">
+        <div className="sm:hidden">
+          <Select value={filtroActual} onValueChange={setFiltroEstado}>
+            <SelectTrigger className="h-11 w-full bg-white">
+              <SelectValue placeholder="Filtrar por estado" />
+            </SelectTrigger>
+            <SelectContent>
+              {ESTADOS.map(estado => (
+                <SelectItem key={estado} value={estado}>
+                  {estado}{estado !== "Todos" ? ` (${expedientes.filter(e => e.estado_interno === estado).length})` : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="hidden flex-wrap gap-2 sm:flex">
+          {ESTADOS.map(estado => (
+            <button
+              key={estado}
+              onClick={() => setFiltroEstado(estado)}
+              className={`min-h-10 rounded-full px-3.5 text-xs font-medium transition-all ${filtroActual === estado ? "bg-[#E31E24] text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
+            >
+              {estado}
+              {estado !== "Todos" && (
+                <span className="ml-1">({expedientes.filter(e => e.estado_interno === estado).length})</span>
+              )}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Lista */}
@@ -160,7 +177,7 @@ export default function Expedientes() {
                   {format(new Date(exp.fecha_ingreso), "dd MMM yyyy", { locale: es })}
                 </div>
               )}
-              <Badge className={estadoColor[exp.estado_interno] || "bg-gray-100 text-gray-800"}>
+              <Badge className={`max-w-full whitespace-normal break-words self-start text-left ${estadoColor[exp.estado_interno] || "bg-gray-100 text-gray-800"}`}>
                 {exp.estado_interno}
               </Badge>
             </motion.div>
