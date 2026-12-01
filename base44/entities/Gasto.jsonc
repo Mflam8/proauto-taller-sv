@@ -31,7 +31,28 @@
     },
     "trabajo_id": {
       "type": "string",
-      "description": "L\u00ednea de trabajo cuyo costo de repuesto se registra"
+      "description": "L\u00ednea de trabajo cuando la factura incluye un solo repuesto (compatibilidad)"
+    },
+    "detalles_repuestos": {
+      "type": "array",
+      "description": "Renglones de repuestos incluidos en una factura del proveedor",
+      "items": {
+        "type": "object",
+        "properties": {
+          "trabajo_id": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "cantidad": {
+            "type": "number"
+          },
+          "costo_total": {
+            "type": "number"
+          }
+        }
+      }
     },
     "comprobante_url": {
       "type": "string",
