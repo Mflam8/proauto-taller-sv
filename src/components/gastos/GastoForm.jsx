@@ -44,6 +44,7 @@ const vacio = (initial = {}) => {
     vehiculo_id: initial.vehiculo_id || "",
     expediente_id: initial.expediente_id || "",
     trabajo_id: initial.trabajo_id || "",
+    detalles_repuestos: Array.isArray(initial.detalles_repuestos) ? initial.detalles_repuestos : (initial.trabajo_id ? [{ trabajo_id: initial.trabajo_id, descripcion: initial.concepto || "", cantidad: 1, costo_total: initial.monto ?? "" }] : []),
     notas: initial.notas || "",
     comprobante_url: initial.comprobante_url || "",
   };
@@ -59,11 +60,13 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
   const [vehiculos, setVehiculos] = useState([]);
   const [expedientes, setExpedientes] = useState([]);
   const [trabajos, setTrabajos] = useState([]);
+  const [trabajoParaAgregar, setTrabajoParaAgregar] = useState("");
   const [proveedores, setProveedores] = useState([]);
 
   useEffect(() => {
     if (!open) return;
     setArchivo(null);
+    setTrabajoParaAgregar("");
     setForm(vacio(gasto || initialData));
     Promise.all([
       base44.entities.Cliente.list("nombre_completo", 500),
@@ -97,9 +100,21 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
     [gasto]
   );
   const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }));
-  const cambiarCliente = (id) => setForm((f) => ({ ...f, cliente_id: id === NINGUNO ? "" : id, vehiculo_id: "", expediente_id: "", trabajo_id: "" }));
-  const cambiarVehiculo = (id) => setForm((f) => ({ ...f, vehiculo_id: id === NINGUNO ? "" : id, expediente_id: "", trabajo_id: "" }));
-  const cambiarExpediente = (id) => setForm((f) => ({ ...f, expediente_id: id === NINGUNO ? "" : id, trabajo_id: "" }));
+  const totalFactura = redondear(form.detalles_repuestos?.reduce((s, d) => s + (Number(d.costo_total) || 0), 0) || 0);
+  const actualizarDetalle = (trabajoId, campo, valor) => setForm((f) => ({
+    ...f,
+    detalles_repuestos: f.detalles_repuestos.map((d) => d.trabajo_id === trabajoId ? { ...d, [campo]: campo === "cantidad" ? valor : valor } : d),
+  }));
+  const agregarRepuesto = () => {
+    const trabajo = trabajos.find((t) => t.id === trabajoParaAgregar);
+    if (!trabajo || form.detalles_repuestos.some((d) => d.trabajo_id === trabajo.id)) return;
+    setForm((f) => ({ ...f, detalles_repuestos: [...f.detalles_repuestos, { trabajo_id: trabajo.id, descripcion: trabajo.descripcion, cantidad: Number(trabajo.cantidad) || 1, costo_total: "" }] }));
+    setTrabajoParaAgregar("");
+  };
+  const quitarRepuesto = (trabajoId) => setForm((f) => ({ ...f, detalles_repuestos: f.detalles_repuestos.filter((d) => d.trabajo_id !== trabajoId) }));
+  const cambiarCliente = (id) => setForm((f) => ({ ...f, cliente_id: id === NINGUNO ? "" : id, vehiculo_id: "", expediente_id: "", trabajo_id: "", detalles_repuestos: [] }));
+  const cambiarVehiculo = (id) => setForm((f) => ({ ...f, vehiculo_id: id === NINGUNO ? "" : id, expediente_id: "", trabajo_id: "", detalles_repuestos: [] }));
+  const cambiarExpediente = (id) => setForm((f) => ({ ...f, expediente_id: id === NINGUNO ? "" : id, trabajo_id: "", detalles_repuestos: [] }));
   const cambiarFechaCompra = (valor) => setForm((f) => ({
     ...f,
     fecha_compra: valor,
@@ -109,9 +124,9 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
   }));
 
   const validar = () => {
-    const monto = Number(form.monto);
+    const monto = form.categoria === "Repuestos" ? totalFactura : Number(form.monto);
     if (!form.concepto.trim() || !Number.isFinite(monto) || monto <= 0 || !form.fecha_compra || !form.forma_pago) return false;
-    if (form.categoria === "Repuestos" && (!form.proveedor_id || !form.cliente_id || !form.vehiculo_id || !form.expediente_id || !form.trabajo_id)) return false;
+    if (form.categoria === "Repuestos" && (!form.proveedor_id || !form.cliente_id || !form.vehiculo_id || !form.expediente_id || !form.detalles_repuestos?.length || form.detalles_repuestos.some((d) => !d.trabajo_id || !Number(d.cantidad) || Number(d.cantidad) <= 0 || !Number(d.costo_total) || Number(d.costo_total) <= 0))) return false;
     if (form.forma_pago === "Contado" && (!form.fecha_pago || !form.metodo_pago || !form.origen_fondos)) return false;
     if (form.forma_pago === "Crédito" && !form.fecha_vencimiento) return false;
     if (form.metodo_pago === "Efectivo" && form.origen_fondos === "Efectivo cobrado en caja" && !form.semana_caja_inicio) return false;
@@ -129,7 +144,7 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
         comprobante_url = result.file_uri || "";
         setSubiendo(false);
       }
-      const monto = Math.round(Number(form.monto) * 100) / 100;
+      const monto = Math.round((form.categoria === "Repuestos" ? totalFactura : Number(form.monto)) * 100) / 100;
       let pagos = Array.isArray(gasto?.pagos) ? [...gasto.pagos] : [];
       if (!editando && form.forma_pago === "Contado") {
         pagos = [{
@@ -160,7 +175,8 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
         cliente_id: form.cliente_id || "",
         vehiculo_id: form.vehiculo_id || "",
         expediente_id: form.expediente_id || "",
-        trabajo_id: form.trabajo_id || "",
+        trabajo_id: form.categoria === "Repuestos" && form.detalles_repuestos.length === 1 ? form.detalles_repuestos[0].trabajo_id : "",
+        detalles_repuestos: form.categoria === "Repuestos" ? form.detalles_repuestos.map((d) => ({ ...d, cantidad: Number(d.cantidad), costo_total: Math.round(Number(d.costo_total) * 100) / 100 })) : [],
         notas: form.notas.trim(),
         pagos,
         monto_pagado,
@@ -223,13 +239,13 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label>Concepto *</Label>
-              <Input value={form.concepto} onChange={(e) => set("concepto", e.target.value)} placeholder="Ej.: Pastillas de freno" />
+              <Label>Concepto de factura *</Label>
+              <Input value={form.concepto} onChange={(e) => set("concepto", e.target.value)} placeholder={esCompraRepuesto ? "Ej.: Repuestos para el expediente" : "Descripción del gasto"} />
             </div>
-            <div className="space-y-1">
+            {!esCompraRepuesto && <div className="space-y-1">
               <Label>Monto de compra ($) *</Label>
               <Input type="number" min="0.01" step="0.01" value={form.monto} onChange={(e) => set("monto", e.target.value)} />
-            </div>
+            </div>}
           </div>
           <div className="space-y-2">
             <Label>Factura o comprobante del proveedor</Label>
@@ -272,15 +288,28 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1">
-                  <Label>Repuesto registrado en Trabajos *</Label>
-                  <Select value={form.trabajo_id || NINGUNO} disabled={!form.expediente_id || !!initialData.trabajo_id} onValueChange={(v) => set("trabajo_id", v === NINGUNO ? "" : v)}>
-                    <SelectTrigger><SelectValue placeholder="Seleccionar repuesto" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NINGUNO}>Seleccionar repuesto</SelectItem>
-                      {trabajos.map((t) => <SelectItem key={t.id} value={t.id}>{t.descripcion + " · " + t.cantidad + " × $" + Number(t.precio_unitario || 0).toFixed(2)}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label>Repuestos incluidos en esta factura *</Label>
+                  <div className="flex gap-2">
+                    <Select value={trabajoParaAgregar || NINGUNO} disabled={!form.expediente_id} onValueChange={(v) => setTrabajoParaAgregar(v === NINGUNO ? "" : v)}>
+                      <SelectTrigger><SelectValue placeholder="Seleccionar repuesto del trabajo" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NINGUNO}>Seleccionar repuesto</SelectItem>
+                        {trabajos.filter((t) => !form.detalles_repuestos.some((d) => d.trabajo_id === t.id)).map((t) => <SelectItem key={t.id} value={t.id}>{t.descripcion + " · " + t.cantidad + " × $" + Number(t.precio_unitario || 0).toFixed(2)}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Button type="button" variant="outline" disabled={!trabajoParaAgregar} onClick={agregarRepuesto}>Agregar</Button>
+                  </div>
+                  <div className="space-y-2">
+                    {form.detalles_repuestos.map((d) => (
+                      <div key={d.trabajo_id} className="grid grid-cols-1 gap-2 rounded-lg border bg-white p-3 sm:grid-cols-[1fr_100px_140px_auto] sm:items-end">
+                        <div><p className="text-sm font-medium">{d.descripcion || trabajos.find((t) => t.id === d.trabajo_id)?.descripcion || "Repuesto"}</p><p className="text-xs text-gray-500">Costo asignado de esta factura</p></div>
+                        <div className="space-y-1"><Label>Cantidad</Label><Input type="number" min="1" step="1" value={d.cantidad} onChange={(e) => actualizarDetalle(d.trabajo_id, "cantidad", e.target.value)} /></div>
+                        <div className="space-y-1"><Label>Costo total ($)</Label><Input type="number" min="0.01" step="0.01" value={d.costo_total} onChange={(e) => actualizarDetalle(d.trabajo_id, "costo_total", e.target.value)} /></div>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => quitarRepuesto(d.trabajo_id)}>Quitar</Button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -307,7 +336,8 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
             </div>
             <div className="space-y-1">
               <Label>Monto de compra ($)</Label>
-              <p className="rounded-md border bg-gray-50 px-3 py-2 text-sm font-semibold">{"$" + Number(form.monto || 0).toFixed(2)}</p>
+              <p className="rounded-md border bg-gray-50 px-3 py-2 text-sm font-semibold">{"$" + Number(esCompraRepuesto ? totalFactura : form.monto || 0).toFixed(2)}</p>
+              {esCompraRepuesto && <p className="text-xs text-gray-500">Total calculado a partir de los costos de los repuestos agregados.</p>}
             </div>
           </div>
 
