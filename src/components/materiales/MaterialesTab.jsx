@@ -7,11 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Package, Trash2 } from "lucide-react";
 
-const ORIGENES = ["Inventario del taller", "Compra para este vehículo", "Proporcionado por el cliente"];
 const ESTADOS = ["Recibida", "Instalada", "No utilizada", "Devuelta"];
 const emptyMaterial = {
-  origen: "Inventario del taller", descripcion: "", numero_parte: "",
-  cantidad: 1, costo_unitario: "", proveedor_nombre: "",
+  origen: "Proporcionado por el cliente", descripcion: "", numero_parte: "",
+  cantidad: 1, costo_unitario: 0, proveedor_nombre: "",
   estado: "Recibida", notas: ""
 };
 
@@ -69,11 +68,11 @@ export default function MaterialesTab({ expediente, trabajos }) {
     <div>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="font-semibold text-gray-800">Materiales y repuestos</h3>
-          <p className="text-xs text-gray-500">Registra qué se recibió, instaló, devolvió o quedó sin usar.</p>
+          <h3 className="font-semibold text-gray-800">Repuestos proporcionados por el cliente</h3>
+          <p className="text-xs text-gray-500">Registra las piezas que el cliente trae para el trabajo.</p>
         </div>
         <Button size="sm" onClick={() => setShowForm(!showForm)} className="bg-[#E31E24] hover:bg-[#B71C1C] gap-1 text-xs">
-          <Plus className="w-3 h-3" /> Agregar
+          <Plus className="w-3 h-3" /> Agregar repuesto
         </Button>
       </div>
 
@@ -81,11 +80,7 @@ export default function MaterialesTab({ expediente, trabajos }) {
         <div className="bg-gray-50 rounded-xl p-4 mb-4 space-y-3 border">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-medium text-gray-600 mb-1 block">Origen *</label>
-              <Select value={form.origen} onValueChange={v => setForm({ ...form, origen: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{ORIGENES.map(origen => <SelectItem key={origen} value={origen}>{origen}</SelectItem>)}</SelectContent>
-              </Select>
+              <div className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">Este apartado es solo para piezas proporcionadas por el cliente.</div>
             </div>
             <div>
               <label className="text-xs font-medium text-gray-600 mb-1 block">Estado</label>
@@ -129,7 +124,7 @@ export default function MaterialesTab({ expediente, trabajos }) {
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="outline" onClick={() => setShowForm(false)}>Cancelar</Button>
             <Button size="sm" disabled={saving} onClick={handleSave} className="bg-[#E31E24] hover:bg-[#B71C1C]">
-              {saving ? "Guardando..." : "Guardar material"}
+              {saving ? "Guardando..." : "Guardar repuesto"}
             </Button>
           </div>
         </div>
