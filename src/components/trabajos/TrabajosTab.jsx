@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Plus, Trash2, CheckCircle, Clock, Wrench, ShieldCheck, Camera, Loader2 } from "lucide-react";
+import { Plus, Trash2, CheckCircle, Clock, Wrench, ShieldCheck, Camera, Loader2, Receipt } from "lucide-react";
+import GastoForm from "@/components/gastos/GastoForm";
 import FotoRecepcion from "@/components/inspeccion/FotoRecepcion";
 import { puedeDefinirCostos } from "@/lib/permissions";
 
@@ -34,6 +35,9 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
   const [busquedaCatalogo, setBusquedaCatalogo] = useState("");
   const [trabajoEnRevision, setTrabajoEnRevision] = useState(null);
   const [ajuste, setAjuste] = useState({ precio_aprobado: "", motivo: "", aprobado_por_nombre: "" });
+  const [compraAbierta, setCompraAbierta] = useState(false);
+  const [gastoCompra, setGastoCompra] = useState(null);
+  const [compraInicial, setCompraInicial] = useState({});
 
   const { data: trabajos = [], refetch } = useQuery({
     queryKey: ["trabajos", expediente.id],
@@ -48,6 +52,12 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
 
   const { data: usuario } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
   const esSupervisor = puedeDefinirCostos(usuario);
+  const puedeVerGastos = usuario?.role === "admin";
+  const { data: gastosRepuestos = [], refetch: refetchGastos } = useQuery({
+    queryKey: ["gastos-repuestos-expediente", expediente.id],
+    queryFn: () => base44.entities.Gasto.filter({ expediente_id: expediente.id }, "-fecha_compra", 500),
+    enabled: !!expediente.id && puedeVerGastos,
+  });
 
   const tecnicos = empleados.filter(e => ["Técnico", "Pintura"].includes(e.tipo) && e.activo !== false);
 
@@ -219,6 +229,23 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
     refetch();
   };
 
+  const abrirCompraProveedor = (trabajo) => {
+    const existente = gastosRepuestos.find((g) => g.trabajo_id === trabajo.id) || null;
+    setGastoCompra(existente);
+    setCompraInicial({
+      categoria: "Repuestos",
+      concepto: trabajo.descripcion,
+      monto: existente?.monto ?? "",
+      proveedor_id: existente?.proveedor_id || "",
+      fecha_compra: existente?.fecha_compra || "",
+      cliente_id: expediente.cliente_id,
+      vehiculo_id: expediente.vehiculo_id,
+      expediente_id: expediente.id,
+      trabajo_id: trabajo.id,
+    });
+    setCompraAbierta(true);
+  };
+
   const agregarEvidencia = async (trabajo, event) => {
     const input = event.target;
     const file = input.files?.[0];
@@ -346,6 +373,18 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
               </div>
               {t.tecnico_nombre && <p className="text-xs text-gray-500 mt-0.5">Técnico: {t.tecnico_nombre}</p>}
               <p className="text-xs text-gray-500">{t.cantidad} × ${(t.precio_unitario || 0).toFixed(2)} = <span className="font-semibold text-gray-800">${(t.subtotal || 0).toFixed(2)}</span></p>
+              {t.tipo === "Repuesto" && puedeVerGastos && (() => {
+                const compra = gastosRepuestos.find((g) => g.trabajo_id === t.id);
+                if (!compra) return null;
+                const costo = Number(compra.monto) || 0;
+                return <p className="mt-1 rounded-md bg-emerald-50 px-2 py-1 text-xs text-emerald-800">Costo proveedor: ${costo.toFixed(2)} · Margen bruto estimado: ${((Number(t.subtotal) || 0) - costo).toFixed(2)} · {compra.proveedor || "Proveedor"}</p>;
+              })()}
+              {t.tipo === "Repuesto" && esSupervisor && (
+                <Button size="sm" variant="outline" className="mt-2 min-h-9 gap-1 text-xs" onClick={() => abrirCompraProveedor(t)}>
+                  <Receipt className="h-3.5 w-3.5" />
+                  {gastosRepuestos.some((g) => g.trabajo_id === t.id) ? "Editar costo del proveedor" : "Registrar compra al proveedor"}
+                </Button>
+              )}
               {t.precio_ajustado_por && <p className="text-[11px] text-green-700 mt-1">Revisado por: {t.precio_ajustado_por}{t.motivo_ajuste_precio ? ` · ${t.motivo_ajuste_precio}` : ""}</p>}
               <div className="mt-3 space-y-2">
                 <p className="text-xs font-semibold text-gray-700">Evidencia fotográfica final</p>
@@ -393,6 +432,14 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
           <span className="text-xl font-bold">${total.toFixed(2)}</span>
         </div>
       )}
+
+      <GastoForm
+        open={compraAbierta}
+        gasto={gastoCompra}
+        initialData={compraInicial}
+        onClose={() => { setCompraAbierta(false); setGastoCompra(null); }}
+        onSaved={() => { refetchGastos(); qc.invalidateQueries(["gastos-semana"]); }}
+      />
 
       <Dialog open={!!trabajoEnRevision} onOpenChange={open => !open && setTrabajoEnRevision(null)}>
         <DialogContent className="max-w-md">
