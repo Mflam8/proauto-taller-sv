@@ -7,9 +7,16 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const METODOS = ["Efectivo", "Transferencia", "Tarjeta Débito", "Tarjeta Crédito", "Cheque"];
+const ORIGENES_FONDOS = ["Efectivo cobrado en caja", "Caja chica", "Cuenta bancaria", "Tarjeta", "Cheque", "Otro"];
 
 const aFecha = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const lunesDeSemana = (fecha) => {
+  const d = new Date(`${fecha}T00:00:00`);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return aFecha(d);
+};
 
 export default function PagoGastoDialog({ gasto, open, onClose, onSaved }) {
   const [pago, setPago] = useState(null);
@@ -21,6 +28,8 @@ export default function PagoGastoDialog({ gasto, open, onClose, onSaved }) {
         monto: gasto.saldo_pendiente ?? "",
         fecha_pago: aFecha(new Date()),
         metodo_pago: "Efectivo",
+        origen_fondos: "Efectivo cobrado en caja",
+        semana_caja_inicio: lunesDeSemana(aFecha(new Date())),
         referencia: "",
       });
     }
@@ -37,6 +46,8 @@ export default function PagoGastoDialog({ gasto, open, onClose, onSaved }) {
         fecha_pago: pago.fecha_pago,
         monto: Math.round(monto * 100) / 100,
         metodo_pago: pago.metodo_pago,
+        origen_fondos: pago.origen_fondos,
+        semana_caja_inicio: pago.metodo_pago === "Efectivo" && pago.origen_fondos === "Efectivo cobrado en caja" ? pago.semana_caja_inicio : "",
         referencia: pago.referencia.trim(),
       }];
       const monto_pagado = Math.round(((Number(gasto.monto_pagado) || 0) + monto) * 100) / 100;
@@ -89,6 +100,20 @@ export default function PagoGastoDialog({ gasto, open, onClose, onSaved }) {
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-1">
+              <Label>Origen del dinero</Label>
+              <Select value={pago.origen_fondos} onValueChange={(v) => setPago({ ...pago, origen_fondos: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>{ORIGENES_FONDOS.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            {pago.metodo_pago === "Efectivo" && pago.origen_fondos === "Efectivo cobrado en caja" && (
+              <div className="space-y-1">
+                <Label>Semana de cobros que aportó el efectivo</Label>
+                <Input type="date" value={pago.semana_caja_inicio} onChange={(e) => setPago({ ...pago, semana_caja_inicio: lunesDeSemana(e.target.value) })} />
+                <p className="text-xs text-gray-500">Elige el lunes de la semana correspondiente.</p>
+              </div>
+            )}
             <div className="space-y-1">
               <Label>Referencia (opcional)</Label>
               <Input value={pago.referencia} onChange={(e) => setPago({ ...pago, referencia: e.target.value })} />
