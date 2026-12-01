@@ -14,6 +14,7 @@ const NINGUNO = "__ninguno__";
 const EMPTY_INITIAL = {};
 
 const aFecha = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+const redondear = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const sumarDias = (fecha, dias) => {
   const d = new Date(fecha + "T00:00:00");
   d.setDate(d.getDate() + dias);
@@ -103,7 +104,7 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
   const totalFactura = redondear(form.detalles_repuestos?.reduce((s, d) => s + (Number(d.costo_total) || 0), 0) || 0);
   const actualizarDetalle = (trabajoId, campo, valor) => setForm((f) => ({
     ...f,
-    detalles_repuestos: f.detalles_repuestos.map((d) => d.trabajo_id === trabajoId ? { ...d, [campo]: campo === "cantidad" ? valor : valor } : d),
+    detalles_repuestos: f.detalles_repuestos.map((d) => d.trabajo_id === trabajoId ? { ...d, [campo]: valor } : d),
   }));
   const agregarRepuesto = () => {
     const trabajo = trabajos.find((t) => t.id === trabajoParaAgregar);
@@ -157,6 +158,10 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
         }];
       }
       const monto_pagado = editando ? totalPagado : (form.forma_pago === "Contado" ? monto : 0);
+      if (editando && totalPagado > monto) {
+        alert("El total de la factura no puede quedar por debajo de lo que ya se ha pagado.");
+        return;
+      }
       const saldo_pendiente = Math.max(0, Math.round((monto - monto_pagado) * 100) / 100);
       const estado_pago = saldo_pendiente === 0 ? "Pagada" : monto_pagado > 0 ? "Parcial" : "Pendiente";
       const proveedor = proveedores.find((p) => p.id === form.proveedor_id);
@@ -335,7 +340,7 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>Monto de compra ($)</Label>
+              <Label>Monto total de la factura ($)</Label>
               <p className="rounded-md border bg-gray-50 px-3 py-2 text-sm font-semibold">{"$" + Number(esCompraRepuesto ? totalFactura : form.monto || 0).toFixed(2)}</p>
               {esCompraRepuesto && <p className="text-xs text-gray-500">Total calculado a partir de los costos de los repuestos agregados.</p>}
             </div>
