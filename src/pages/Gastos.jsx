@@ -25,6 +25,7 @@ const diaCorto = (s) => {
 };
 
 const COLOR_CATEGORIA = {
+  "Repuestos": "bg-red-100 text-red-800",
   "Gasto de Taller": "bg-blue-100 text-blue-800",
   "Servicio del Local": "bg-purple-100 text-purple-800",
   "Suministros y Limpieza": "bg-teal-100 text-teal-800",
@@ -157,50 +158,62 @@ export default function Gastos() {
         </Button>
       </div>
 
-      {/* Navegación por semana */}
-      <div className="flex items-center gap-2">
-        <Button variant="outline" size="icon" onClick={() => setSemanaOffset((o) => o - 1)}><ChevronLeft className="w-4 h-4" /></Button>
-        <span className="text-sm font-semibold text-gray-700">Semana del {etiquetaSemana}</span>
-        <Button variant="outline" size="icon" onClick={() => setSemanaOffset((o) => o + 1)}><ChevronRight className="w-4 h-4" /></Button>
-        {semanaOffset !== 0 && (
-          <Button variant="ghost" size="sm" onClick={() => setSemanaOffset(0)}>Volver a hoy</Button>
+      <div className="flex flex-col gap-3 rounded-xl border bg-white p-3 sm:flex-row sm:items-end">
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-gray-600">Desde</label>
+          <Input type="date" value={fechaInicio} onChange={(e) => setFechaInicio(e.target.value)} />
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-gray-600">Hasta</label>
+          <Input type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} />
+        </div>
+        {rangoPersonalizado ? (
+          <Button variant="ghost" size="sm" onClick={() => { setFechaInicio(""); setFechaFin(""); setSemanaOffset(0); }}>Volver a la semana actual</Button>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="icon" onClick={() => setSemanaOffset((o) => o - 1)}><ChevronLeft className="w-4 h-4" /></Button>
+            <span className="text-sm font-semibold text-gray-700">Semana del {etiquetaPeriodo}</span>
+            <Button variant="outline" size="icon" onClick={() => setSemanaOffset((o) => o + 1)}><ChevronRight className="w-4 h-4" /></Button>
+            {semanaOffset !== 0 && <Button variant="ghost" size="sm" onClick={() => setSemanaOffset(0)}>Volver a hoy</Button>}
+          </div>
         )}
+        {Boolean(fechaInicio || fechaFin) && !rangoPersonalizado && <p className="text-xs text-amber-700">Selecciona ambas fechas para aplicar el rango personalizado.</p>}
       </div>
 
       {/* KPIs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs font-semibold uppercase text-gray-500">Comprado esta semana</p>
-            <p className="text-2xl font-bold text-gray-900">{usd(compradoSemana)}</p>
-            <p className="text-xs text-gray-500">{gastosSemana.length} gastos registrados</p>
+            <p className="text-xs font-semibold uppercase text-gray-500">Comprado en el período</p>
+            <p className="text-2xl font-bold text-gray-900">{usd(compradoPeriodo)}</p>
+            <p className="text-xs text-gray-500">{gastosPeriodo.length} gastos registrados · {etiquetaPeriodo}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs font-semibold uppercase text-gray-500">Pagado esta semana</p>
-            <p className="text-2xl font-bold text-gray-900">{usd(pagadoSemana)}</p>
-            <p className="text-xs text-gray-500">Efectivo: {usd(salidasEfectivo)}</p>
+            <p className="text-xs font-semibold uppercase text-gray-500">Pagado en el período</p>
+            <p className="text-2xl font-bold text-gray-900">{usd(pagadoPeriodo)}</p>
+            <p className="text-xs text-gray-500">Salidas en efectivo: {usd(salidasEfectivo)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs font-semibold uppercase text-gray-500">Pendiente de crédito (total)</p>
+            <p className="text-xs font-semibold uppercase text-gray-500">Saldo pendiente de crédito</p>
             <p className="text-2xl font-bold text-red-600">{usd(pendienteTotal)}</p>
-            <p className="text-xs text-gray-500">Comprado pero aún en caja</p>
+            <p className="text-xs text-gray-500">Obligaciones pendientes registradas</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs font-semibold uppercase text-gray-500">Caja (efectivo de la semana)</p>
+            <p className="text-xs font-semibold uppercase text-gray-500">Flujo de caja registrado</p>
             {entradasEfectivo === null ? (
-              <p className="text-sm text-gray-500">Las entradas de efectivo solo las ve el Super Admin.</p>
+              <p className="text-sm text-gray-500">No se pudieron cargar los cobros en efectivo.</p>
             ) : (
               <>
-                <p className={`text-2xl font-bold ${entradasEfectivo - salidasEfectivo >= 0 ? "text-green-600" : "text-red-600"}`}>
-                  {usd(entradasEfectivo - salidasEfectivo)}
+                <p className={`text-2xl font-bold ${entradasEfectivo - salidasCajaCobros >= 0 ? "text-green-600" : "text-red-600"}`}>
+                  {usd(entradasEfectivo - salidasCajaCobros)}
                 </p>
-                <p className="text-xs text-gray-500">Entradas: {usd(entradasEfectivo)} · Salidas: {usd(salidasEfectivo)}</p>
+                <p className="text-xs text-gray-500">Cobros en efectivo: {usd(entradasEfectivo)} · Gastos asignados a caja: {usd(salidasCajaCobros)}</p>
               </>
             )}
           </CardContent>
@@ -240,7 +253,7 @@ export default function Gastos() {
               <TableRow><TableCell colSpan={9} className="py-8 text-center text-gray-500">Cargando gastos…</TableCell></TableRow>
             )}
             {!cargando && lista.length === 0 && (
-              <TableRow><TableCell colSpan={9} className="py-8 text-center text-gray-500">No hay gastos registrados en esta semana.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={9} className="py-8 text-center text-gray-500">No hay gastos registrados en este período.</TableCell></TableRow>
             )}
             {!cargando && lista.map((g) => (
               <TableRow key={g.id}>
@@ -283,6 +296,30 @@ export default function Gastos() {
             ))}
           </TableBody>
         </Table>
+      </div>
+
+      <div className="rounded-xl border border-gray-200 bg-white p-4">
+        <h2 className="font-semibold text-gray-900">Margen bruto de repuestos</h2>
+        <p className="mt-1 text-xs text-gray-500">Compara el precio registrado en Trabajos con el costo de proveedor vinculado. El margen no descuenta mano de obra ni otros gastos.</p>
+        {margenes.length === 0 ? (
+          <p className="py-6 text-center text-sm text-gray-500">No hay compras de repuestos vinculadas a trabajos en este período.</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <Table>
+              <TableHeader><TableRow><TableHead>Expediente</TableHead><TableHead>Repuesto</TableHead><TableHead>Proveedor</TableHead><TableHead className="text-right">Venta al cliente</TableHead><TableHead className="text-right">Costo proveedor</TableHead><TableHead className="text-right">Margen bruto</TableHead></TableRow></TableHeader>
+              <TableBody>{margenes.map((m) => (
+                <TableRow key={m.id}>
+                  <TableCell>{m.expediente?.numero_expediente || "—"}</TableCell>
+                  <TableCell>{m.trabajo?.descripcion || "—"}</TableCell>
+                  <TableCell>{m.gasto?.proveedor || "—"}</TableCell>
+                  <TableCell className="text-right">{usd(m.venta)}</TableCell>
+                  <TableCell className="text-right">{usd(m.costo)}</TableCell>
+                  <TableCell className={`text-right font-semibold ${m.margen >= 0 ? "text-green-700" : "text-red-700"}`}>{usd(m.margen)}</TableCell>
+                </TableRow>
+              ))}</TableBody>
+            </Table>
+          </div>
+        )}
       </div>
 
       <GastoForm
