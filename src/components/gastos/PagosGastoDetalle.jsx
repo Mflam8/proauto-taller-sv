@@ -22,7 +22,7 @@ export default function PagosGastoDetalle({ gasto, open, onClose }) {
             <div key={i} className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2 text-sm">
               <div>
                 <p className="font-medium">{fmtFecha(p.fecha_pago)}</p>
-                <p className="text-xs text-gray-500">{p.metodo_pago || ""}{p.referencia ? ` · ${p.referencia}` : ""}</p>
+                <p className="text-xs text-gray-500">{[p.metodo_pago, p.origen_fondos, p.semana_caja_inicio ? `Caja semana ${p.semana_caja_inicio}` : "", p.referencia].filter(Boolean).join(" · ")}</p>
               </div>
               <span className="font-semibold">${Number(p.monto).toFixed(2)}</span>
             </div>
