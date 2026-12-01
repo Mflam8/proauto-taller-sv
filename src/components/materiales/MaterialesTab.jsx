@@ -102,14 +102,6 @@ export default function MaterialesTab({ expediente, trabajos }) {
                 <label className="text-xs font-medium text-gray-600 mb-1 block">N.º parte</label>
                 <Input value={form.numero_parte} onChange={e => setForm({ ...form, numero_parte: e.target.value })} />
               </div>
-              <div>
-                <label className="text-xs font-medium text-gray-600 mb-1 block">Costo unitario ($)</label>
-                <Input type="number" min="0" step="0.01" value={form.costo_unitario} placeholder="0.00" onChange={e => setForm({ ...form, costo_unitario: e.target.value })} />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-gray-600 mb-1 block">Proveedor</label>
-                <Input value={form.proveedor_nombre} placeholder="Ej: Autopartes El Rayo" onChange={e => setForm({ ...form, proveedor_nombre: e.target.value })} />
-              </div>
             </div>
           </div>
           {form.origen === "Proporcionado por el cliente" && (
