@@ -39,7 +39,11 @@ const COLOR_ESTADO = {
 
 export default function Gastos() {
   const [semanaOffset, setSemanaOffset] = useState(0);
+  const [fechaInicio, setFechaInicio] = useState("");
+  const [fechaFin, setFechaFin] = useState("");
   const [gastos, setGastos] = useState([]);
+  const [trabajos, setTrabajos] = useState([]);
+  const [expedientes, setExpedientes] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState("");
   const [categoriaFiltro, setCategoriaFiltro] = useState("todas");
@@ -59,11 +63,21 @@ export default function Gastos() {
     return { inicio: aFecha(ini), fin: aFecha(fin) };
   }, [semanaOffset]);
 
+  const fechaInicioPeriodo = fechaInicio && fechaFin ? fechaInicio : semana.inicio;
+  const fechaFinPeriodo = fechaInicio && fechaFin ? fechaFin : semana.fin;
+  const rangoPersonalizado = Boolean(fechaInicio && fechaFin);
+
   const cargar = async () => {
     setCargando(true);
     try {
-      const rows = await base44.entities.Gasto.list("-fecha_compra", 500);
+      const [rows, trabajosRows, expedientesRows] = await Promise.all([
+        base44.entities.Gasto.list("-fecha_compra", 500),
+        base44.entities.TrabajoExpediente.list("-created_date", 5000),
+        base44.entities.Expediente.list("-created_date", 5000),
+      ]);
       setGastos(Array.isArray(rows) ? rows : rows.items || []);
+      setTrabajos(Array.isArray(trabajosRows) ? trabajosRows : trabajosRows.items || []);
+      setExpedientes(Array.isArray(expedientesRows) ? expedientesRows : expedientesRows.items || []);
     } finally {
       setCargando(false);
     }
@@ -78,28 +92,43 @@ export default function Gastos() {
       .then((p) => {
         if (!activo) return;
         const filas = Array.isArray(p) ? p : p.items || [];
-        const enSemana = filas.filter((x) => (x.metodo_pago === "Efectivo")
-          && (x.fecha_pago || "").slice(0, 10) >= semana.inicio
-          && (x.fecha_pago || "").slice(0, 10) <= semana.fin);
-        setEntradasEfectivo(redondear(enSemana.reduce((s, x) => s + (Number(x.monto) || 0), 0)));
+        const enPeriodo = filas.filter((x) => (x.metodo_pago === "Efectivo")
+          && (x.fecha_pago || "").slice(0, 10) >= fechaInicioPeriodo
+          && (x.fecha_pago || "").slice(0, 10) <= fechaFinPeriodo);
+        setEntradasEfectivo(redondear(enPeriodo.reduce((s, x) => s + (Number(x.monto) || 0), 0)));
       })
       .catch(() => { if (activo) setEntradasEfectivo(null); });
     return () => { activo = false; };
-  }, [semana, gastos]);
+  }, [fechaInicioPeriodo, fechaFinPeriodo]);
 
-  // Métricas de la semana
-  const gastosSemana = gastos.filter((g) => g.fecha_compra >= semana.inicio && g.fecha_compra <= semana.fin);
-  const compradoSemana = redondear(gastosSemana.reduce((s, g) => s + (Number(g.monto) || 0), 0));
-  const pagosSemana = gastos
+  const gastosPeriodo = gastos.filter((g) => g.fecha_compra >= fechaInicioPeriodo && g.fecha_compra <= fechaFinPeriodo);
+  const compradoPeriodo = redondear(gastosPeriodo.reduce((s, g) => s + (Number(g.monto) || 0), 0));
+  const pagosPeriodo = gastos
     .flatMap((g) => (Array.isArray(g.pagos) ? g.pagos : []).map((p) => ({ ...p, metodo: p.metodo_pago })))
-    .filter((p) => (p.fecha_pago || "").slice(0, 10) >= semana.inicio && (p.fecha_pago || "").slice(0, 10) <= semana.fin);
-  const pagadoSemana = redondear(pagosSemana.reduce((s, p) => s + (Number(p.monto) || 0), 0));
-  const salidasEfectivo = redondear(pagosSemana.filter((p) => p.metodo === "Efectivo").reduce((s, p) => s + (Number(p.monto) || 0), 0));
+    .filter((p) => (p.fecha_pago || "").slice(0, 10) >= fechaInicioPeriodo && (p.fecha_pago || "").slice(0, 10) <= fechaFinPeriodo);
+  const pagadoPeriodo = redondear(pagosPeriodo.reduce((s, p) => s + (Number(p.monto) || 0), 0));
+  const salidasEfectivo = redondear(pagosPeriodo.filter((p) => p.metodo === "Efectivo").reduce((s, p) => s + (Number(p.monto) || 0), 0));
+  const salidasCajaCobros = redondear(pagosPeriodo.filter((p) => p.metodo === "Efectivo" && p.origen_fondos === "Efectivo cobrado en caja").reduce((s, p) => s + (Number(p.monto) || 0), 0));
   const pendienteTotal = redondear(gastos.filter((g) => g.estado_pago !== "Pagada").reduce((s, g) => s + (Number(g.saldo_pendiente) || 0), 0));
 
-  const etiquetaSemana = `${diaCorto(semana.inicio)} al ${diaCorto(semana.fin)}`;
+  const etiquetaPeriodo = `${diaCorto(fechaInicioPeriodo)} al ${diaCorto(fechaFinPeriodo)}`;
+  const trabajosMap = Object.fromEntries(trabajos.map((t) => [t.id, t]));
+  const expedientesMap = Object.fromEntries(expedientes.map((e) => [e.id, e]));
+  const trabajoIdsPeriodo = new Set(gastosPeriodo.filter((g) => g.categoria === "Repuestos" && g.trabajo_id).map((g) => g.trabajo_id));
+  const costosPorTrabajo = gastos.filter((g) => g.categoria === "Repuestos" && g.trabajo_id).reduce((acc, g) => {
+    acc[g.trabajo_id] = (acc[g.trabajo_id] || 0) + (Number(g.monto) || 0);
+    return acc;
+  }, {});
+  const margenes = [...trabajoIdsPeriodo].map((id) => {
+    const trabajo = trabajosMap[id];
+    const gasto = gastosPeriodo.find((g) => g.trabajo_id === id);
+    const expediente = expedientesMap[trabajo?.expediente_id || gasto?.expediente_id];
+    const costo = redondear(costosPorTrabajo[id] || 0);
+    const venta = Number(trabajo?.subtotal) || 0;
+    return { id, trabajo, gasto, expediente, costo, venta, margen: redondear(venta - costo) };
+  }).filter((x) => x.trabajo);
 
-  const lista = gastosSemana
+  const lista = gastosPeriodo
     .filter((g) => categoriaFiltro === "todas" || g.categoria === categoriaFiltro)
     .filter((g) => {
       const t = busqueda.trim().toLowerCase();
