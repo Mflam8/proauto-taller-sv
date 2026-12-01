@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -7,181 +7,358 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-export const CATEGORIAS_GASTO = ["Gasto de Taller", "Servicio del Local", "Suministros y Limpieza", "Otro"];
+export const CATEGORIAS_GASTO = ["Repuestos", "Gasto de Taller", "Servicio del Local", "Suministros y Limpieza", "Otro"];
 const METODOS = ["Efectivo", "Transferencia", "Tarjeta Débito", "Tarjeta Crédito", "Cheque"];
+const ORIGENES_FONDOS = ["Efectivo cobrado en caja", "Caja chica", "Cuenta bancaria", "Tarjeta", "Cheque", "Otro"];
+const NINGUNO = "__ninguno__";
+const EMPTY_INITIAL = {};
 
-const aFecha = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const aFecha = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+const sumarDias = (fecha, dias) => {
+  const d = new Date(fecha + "T00:00:00");
+  d.setDate(d.getDate() + dias);
+  return aFecha(d);
+};
+const lunesDeSemana = (fecha) => {
+  const d = new Date(fecha + "T00:00:00");
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return aFecha(d);
+};
+const vacio = (initial = {}) => {
+  const hoy = aFecha(new Date());
+  return {
+    categoria: initial.categoria || (initial.trabajo_id ? "Repuestos" : "Gasto de Taller"),
+    concepto: initial.concepto || "",
+    proveedor_id: initial.proveedor_id || "",
+    proveedor: initial.proveedor || "",
+    monto: initial.monto ?? "",
+    forma_pago: initial.forma_pago || "",
+    metodo_pago: initial.metodo_pago || "Efectivo",
+    origen_fondos: initial.origen_fondos || "Efectivo cobrado en caja",
+    semana_caja_inicio: initial.semana_caja_inicio || lunesDeSemana(hoy),
+    fecha_pago: initial.fecha_pago || initial.fecha_compra || hoy,
+    fecha_vencimiento: initial.fecha_vencimiento || sumarDias(initial.fecha_compra || hoy, 30),
+    numero_factura: initial.numero_factura || "",
+    fecha_compra: initial.fecha_compra || hoy,
+    cliente_id: initial.cliente_id || "",
+    vehiculo_id: initial.vehiculo_id || "",
+    expediente_id: initial.expediente_id || "",
+    trabajo_id: initial.trabajo_id || "",
+    notas: initial.notas || "",
+    comprobante_url: initial.comprobante_url || "",
+  };
+};
 
-const vacio = () => ({
-  categoria: "Gasto de Taller",
-  concepto: "",
-  proveedor: "",
-  monto: "",
-  forma_pago: "Contado",
-  metodo_pago: "Efectivo",
-  numero_factura: "",
-  fecha_compra: aFecha(new Date()),
-  expediente_id: "",
-  notas: "",
-});
-
-export default function GastoForm({ open, onClose, gasto, onSaved }) {
+export default function GastoForm({ open, onClose, gasto, onSaved, initialData = EMPTY_INITIAL }) {
   const editando = !!gasto;
   const [form, setForm] = useState(vacio());
   const [guardando, setGuardando] = useState(false);
+  const [subiendo, setSubiendo] = useState(false);
+  const [archivo, setArchivo] = useState(null);
+  const [clientes, setClientes] = useState([]);
+  const [vehiculos, setVehiculos] = useState([]);
   const [expedientes, setExpedientes] = useState([]);
+  const [trabajos, setTrabajos] = useState([]);
+  const [proveedores, setProveedores] = useState([]);
 
   useEffect(() => {
-    if (open) {
-      setForm(gasto ? {
-        categoria: gasto.categoria || "Gasto de Taller",
-        concepto: gasto.concepto || "",
-        proveedor: gasto.proveedor || "",
-        monto: gasto.monto ?? "",
-        forma_pago: gasto.forma_pago || "Contado",
-        metodo_pago: gasto.metodo_pago || "Efectivo",
-        numero_factura: gasto.numero_factura || "",
-        fecha_compra: (gasto.fecha_compra || "").slice(0, 10),
-        expediente_id: gasto.expediente_id || "",
-        notas: gasto.notas || "",
-      } : vacio());
-      base44.entities.Expediente.filter({}, "-created_date", 50)
-        .then((p) => setExpedientes(Array.isArray(p) ? p : p.items || []))
-        .catch(() => setExpedientes([]));
-    }
-  }, [open, gasto]);
+    if (!open) return;
+    setArchivo(null);
+    setForm(vacio(gasto || initialData));
+    Promise.all([
+      base44.entities.Cliente.list("nombre_completo", 500),
+      base44.entities.Proveedor.filter({ activo: true }, "nombre", 500),
+    ]).then(([cs, ps]) => {
+      setClientes(Array.isArray(cs) ? cs : cs.items || []);
+      setProveedores(Array.isArray(ps) ? ps : ps.items || []);
+    });
+  }, [open, gasto, initialData]);
 
+  useEffect(() => {
+    if (!form.cliente_id) { setVehiculos([]); return; }
+    base44.entities.Vehiculo.filter({ cliente_id: form.cliente_id }, "-created_date", 500)
+      .then((rows) => setVehiculos(Array.isArray(rows) ? rows : rows.items || []));
+  }, [form.cliente_id]);
+
+  useEffect(() => {
+    if (!form.vehiculo_id) { setExpedientes([]); return; }
+    base44.entities.Expediente.filter({ cliente_id: form.cliente_id, vehiculo_id: form.vehiculo_id }, "-created_date", 500)
+      .then((rows) => setExpedientes(Array.isArray(rows) ? rows : rows.items || []));
+  }, [form.cliente_id, form.vehiculo_id]);
+
+  useEffect(() => {
+    if (!form.expediente_id) { setTrabajos([]); return; }
+    base44.entities.TrabajoExpediente.filter({ expediente_id: form.expediente_id }, "-created_date", 500)
+      .then((rows) => setTrabajos((Array.isArray(rows) ? rows : rows.items || []).filter((r) => r.tipo === "Repuesto")));
+  }, [form.expediente_id]);
+
+  const totalPagado = useMemo(
+    () => (Array.isArray(gasto?.pagos) ? gasto.pagos : []).reduce((s, p) => s + (Number(p.monto) || 0), 0),
+    [gasto]
+  );
   const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }));
-  const valido = form.concepto.trim() && form.monto !== "" && Number(form.monto) > 0 && form.fecha_compra;
+  const cambiarCliente = (id) => setForm((f) => ({ ...f, cliente_id: id === NINGUNO ? "" : id, vehiculo_id: "", expediente_id: "", trabajo_id: "" }));
+  const cambiarVehiculo = (id) => setForm((f) => ({ ...f, vehiculo_id: id === NINGUNO ? "" : id, expediente_id: "", trabajo_id: "" }));
+  const cambiarExpediente = (id) => setForm((f) => ({ ...f, expediente_id: id === NINGUNO ? "" : id, trabajo_id: "" }));
+  const cambiarFechaCompra = (valor) => setForm((f) => ({
+    ...f,
+    fecha_compra: valor,
+    fecha_vencimiento: f.forma_pago === "Crédito" ? sumarDias(valor, 30) : f.fecha_vencimiento,
+    fecha_pago: f.forma_pago === "Contado" ? valor : f.fecha_pago,
+    semana_caja_inicio: lunesDeSemana(f.forma_pago === "Contado" ? valor : f.semana_caja_inicio),
+  }));
+
+  const validar = () => {
+    const monto = Number(form.monto);
+    if (!form.concepto.trim() || !Number.isFinite(monto) || monto <= 0 || !form.fecha_compra || !form.forma_pago) return false;
+    if (form.categoria === "Repuestos" && (!form.proveedor_id || !form.cliente_id || !form.vehiculo_id || !form.expediente_id || !form.trabajo_id)) return false;
+    if (form.forma_pago === "Contado" && (!form.fecha_pago || !form.metodo_pago || !form.origen_fondos)) return false;
+    if (form.forma_pago === "Crédito" && !form.fecha_vencimiento) return false;
+    if (form.metodo_pago === "Efectivo" && form.origen_fondos === "Efectivo cobrado en caja" && !form.semana_caja_inicio) return false;
+    return true;
+  };
 
   const guardar = async () => {
-    if (!valido) return;
+    if (!validar()) return;
     setGuardando(true);
     try {
+      let comprobante_url = gasto?.comprobante_url || form.comprobante_url || "";
+      if (archivo) {
+        setSubiendo(true);
+        const result = await base44.integrations.Core.UploadPrivateFile({ file: archivo });
+        comprobante_url = result.file_uri || "";
+        setSubiendo(false);
+      }
       const monto = Math.round(Number(form.monto) * 100) / 100;
       let pagos = Array.isArray(gasto?.pagos) ? [...gasto.pagos] : [];
-      let monto_pagado = Number(gasto?.monto_pagado) || 0;
-      let saldo_pendiente = 0;
-      let estado_pago = "Pagada";
-
-      if (form.forma_pago === "Contado") {
-        pagos = [{ fecha_pago: form.fecha_compra, monto, metodo_pago: form.metodo_pago, referencia: "Compra de contado" }];
-        monto_pagado = monto;
-      } else {
-        saldo_pendiente = Math.max(0, Math.round((monto - monto_pagado) * 100) / 100);
-        estado_pago = saldo_pendiente === 0 ? "Pagada" : monto_pagado > 0 ? "Parcial" : "Pendiente";
+      if (!editando && form.forma_pago === "Contado") {
+        pagos = [{
+          fecha_pago: form.fecha_pago,
+          monto,
+          metodo_pago: form.metodo_pago,
+          origen_fondos: form.origen_fondos,
+          semana_caja_inicio: form.metodo_pago === "Efectivo" && form.origen_fondos === "Efectivo cobrado en caja" ? form.semana_caja_inicio : "",
+          referencia: "Compra de contado",
+        }];
       }
-
+      const monto_pagado = editando ? totalPagado : (form.forma_pago === "Contado" ? monto : 0);
+      const saldo_pendiente = Math.max(0, Math.round((monto - monto_pagado) * 100) / 100);
+      const estado_pago = saldo_pendiente === 0 ? "Pagada" : monto_pagado > 0 ? "Parcial" : "Pendiente";
+      const proveedor = proveedores.find((p) => p.id === form.proveedor_id);
       const data = {
         categoria: form.categoria,
         concepto: form.concepto.trim(),
-        proveedor: form.proveedor.trim(),
+        proveedor_id: form.proveedor_id || "",
+        proveedor: proveedor?.nombre || form.proveedor.trim(),
         monto,
         forma_pago: form.forma_pago,
-        metodo_pago: form.metodo_pago,
+        metodo_pago: form.forma_pago === "Contado" ? form.metodo_pago : (pagos.at(-1)?.metodo_pago || ""),
         numero_factura: form.numero_factura.trim(),
+        comprobante_url,
         fecha_compra: form.fecha_compra,
+        fecha_vencimiento: form.forma_pago === "Crédito" ? form.fecha_vencimiento : "",
+        cliente_id: form.cliente_id || "",
+        vehiculo_id: form.vehiculo_id || "",
         expediente_id: form.expediente_id || "",
+        trabajo_id: form.trabajo_id || "",
         notas: form.notas.trim(),
         pagos,
         monto_pagado,
         saldo_pendiente,
         estado_pago,
       };
-
       if (editando) await base44.entities.Gasto.update(gasto.id, data);
       else await base44.entities.Gasto.create(data);
       onSaved?.();
       onClose();
     } finally {
+      setSubiendo(false);
       setGuardando(false);
     }
   };
 
+  const selectedProveedor = proveedores.find((p) => p.id === form.proveedor_id);
+  const esCompraRepuesto = form.categoria === "Repuestos";
+  const disabledCliente = !!initialData.cliente_id && !editando;
+  const opcionExpediente = (e) => {
+    const fecha = e.fecha_ingreso || e.created_date || "";
+    const stamp = fecha ? new Date(fecha).toLocaleDateString("es-SV") : "Sin fecha";
+    return (e.numero_expediente || "Expediente") + " · " + stamp;
+  };
+
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{editando ? "Editar gasto" : "Nuevo gasto"}</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>{editando ? "Editar gasto" : esCompraRepuesto ? "Registrar compra de repuesto" : "Nuevo gasto"}</DialogTitle></DialogHeader>
+        <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label>Categoría</Label>
               <Select value={form.categoria} onValueChange={(v) => set("categoria", v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {CATEGORIAS_GASTO.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                </SelectContent>
+                <SelectContent>{CATEGORIAS_GASTO.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>Fecha de compra / factura</Label>
-              <Input type="date" value={form.fecha_compra} onChange={(e) => set("fecha_compra", e.target.value)} />
+              <Label>Fecha de compra / factura *</Label>
+              <Input type="date" value={form.fecha_compra} onChange={(e) => cambiarFechaCompra(e.target.value)} />
             </div>
-          </div>
-          <div className="space-y-1">
-            <Label>Concepto *</Label>
-            <Input value={form.concepto} onChange={(e) => set("concepto", e.target.value)} placeholder="Ej: Pastillas de freno Toyota" />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label>Proveedor</Label>
-              <Input value={form.proveedor} onChange={(e) => set("proveedor", e.target.value)} placeholder="Ej: Super Repuestos" />
+              <Label>Proveedor{esCompraRepuesto ? " *" : ""}</Label>
+              <Select value={form.proveedor_id || NINGUNO} onValueChange={(v) => set("proveedor_id", v === NINGUNO ? "" : v)}>
+                <SelectTrigger><SelectValue placeholder="Seleccionar proveedor" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NINGUNO}>Sin proveedor</SelectItem>
+                  {proveedores.map((p) => <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {selectedProveedor?.terminos_pago && <p className="text-xs text-gray-500">Términos habituales: {selectedProveedor.terminos_pago}</p>}
             </div>
             <div className="space-y-1">
-              <Label>N° de factura / recibo</Label>
+              <Label>N.º de factura / recibo del proveedor</Label>
               <Input value={form.numero_factura} onChange={(e) => set("numero_factura", e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label>Monto ($) *</Label>
-              <Input type="number" min="0" step="0.01" value={form.monto} onChange={(e) => set("monto", e.target.value)} />
+              <Label>Concepto *</Label>
+              <Input value={form.concepto} onChange={(e) => set("concepto", e.target.value)} placeholder="Ej.: Pastillas de freno" />
             </div>
             <div className="space-y-1">
-              <Label>Forma de pago</Label>
-              <Select value={form.forma_pago} onValueChange={(v) => set("forma_pago", v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Contado">Contado (se paga de inmediato)</SelectItem>
-                  <SelectItem value="Crédito">Crédito (queda pendiente)</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label>Monto de compra ($) *</Label>
+              <Input type="number" min="0.01" step="0.01" value={form.monto} onChange={(e) => set("monto", e.target.value)} />
             </div>
           </div>
-          {form.forma_pago === "Contado" && (
-            <div className="space-y-1">
-              <Label>Medio de pago</Label>
-              <Select value={form.metodo_pago} onValueChange={(v) => set("metodo_pago", v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {METODOS.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                </SelectContent>
-              </Select>
+          <div className="space-y-2">
+            <Label>Factura o comprobante del proveedor</Label>
+            <Input type="file" accept="application/pdf,image/*" onChange={(e) => setArchivo(e.target.files?.[0] || null)} />
+            {form.comprobante_url && !archivo && <p className="text-xs text-gray-500">Ya hay un comprobante privado adjunto.</p>}
+            {archivo && <p className="text-xs text-gray-500">Archivo seleccionado: {archivo.name}</p>}
+          </div>
+
+          {esCompraRepuesto && (
+            <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 space-y-3">
+              <p className="text-sm font-semibold text-blue-900">Vincular con el trabajo del cliente</p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label>Cliente *</Label>
+                  <Select value={form.cliente_id || NINGUNO} disabled={disabledCliente} onValueChange={cambiarCliente}>
+                    <SelectTrigger><SelectValue placeholder="Seleccionar cliente" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NINGUNO}>Seleccionar cliente</SelectItem>
+                      {clientes.map((c) => <SelectItem key={c.id} value={c.id}>{c.nombre_completo}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Vehículo *</Label>
+                  <Select value={form.vehiculo_id || NINGUNO} disabled={!form.cliente_id || disabledCliente} onValueChange={cambiarVehiculo}>
+                    <SelectTrigger><SelectValue placeholder="Seleccionar vehículo" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NINGUNO}>Seleccionar vehículo</SelectItem>
+                      {vehiculos.map((v) => <SelectItem key={v.id} value={v.id}>{[v.placa, v.marca, v.modelo].filter(Boolean).join(" · ")}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Expediente * <span className="font-normal text-gray-500">(más reciente primero)</span></Label>
+                  <Select value={form.expediente_id || NINGUNO} disabled={!form.vehiculo_id || disabledCliente} onValueChange={cambiarExpediente}>
+                    <SelectTrigger><SelectValue placeholder="Seleccionar expediente" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NINGUNO}>Seleccionar expediente</SelectItem>
+                      {expedientes.map((e) => <SelectItem key={e.id} value={e.id}>{opcionExpediente(e)}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Repuesto registrado en Trabajos *</Label>
+                  <Select value={form.trabajo_id || NINGUNO} disabled={!form.expediente_id || !!initialData.trabajo_id} onValueChange={(v) => set("trabajo_id", v === NINGUNO ? "" : v)}>
+                    <SelectTrigger><SelectValue placeholder="Seleccionar repuesto" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NINGUNO}>Seleccionar repuesto</SelectItem>
+                      {trabajos.map((t) => <SelectItem key={t.id} value={t.id}>{t.descripcion + " · " + t.cantidad + " × $" + Number(t.precio_unitario || 0).toFixed(2)}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
             </div>
           )}
-          <div className="space-y-1">
-            <Label>Expediente del vehículo (opcional)</Label>
-            <Select value={form.expediente_id || "ninguno"} onValueChange={(v) => set("expediente_id", v === "ninguno" ? "" : v)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ninguno">Sin expediente</SelectItem>
-                {expedientes.map((e) => (
-                  <SelectItem key={e.id} value={e.id}>{e.numero_expediente || e.id}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label>Forma de compra *</Label>
+              <Select value={form.forma_pago || NINGUNO} onValueChange={(v) => {
+                const forma_pago = v === NINGUNO ? "" : v;
+                setForm((f) => ({
+                  ...f, forma_pago,
+                  fecha_vencimiento: forma_pago === "Crédito" ? (f.fecha_vencimiento || sumarDias(f.fecha_compra, 30)) : f.fecha_vencimiento,
+                  fecha_pago: forma_pago === "Contado" ? f.fecha_compra : f.fecha_pago,
+                }));
+              }}>
+                <SelectTrigger><SelectValue placeholder="Seleccionar contado o crédito" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NINGUNO}>Seleccionar forma</SelectItem>
+                  <SelectItem value="Contado">Contado</SelectItem>
+                  <SelectItem value="Crédito">Crédito del proveedor</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>Monto de compra ($)</Label>
+              <p className="rounded-md border bg-gray-50 px-3 py-2 text-sm font-semibold">{"$" + Number(form.monto || 0).toFixed(2)}</p>
+            </div>
           </div>
+
+          {form.forma_pago === "Contado" && (
+            <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-3 space-y-3">
+              <p className="text-sm font-semibold text-emerald-900">Pago realizado</p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label>Fecha de pago *</Label>
+                  <Input type="date" value={form.fecha_pago} onChange={(e) => set("fecha_pago", e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label>Medio de pago *</Label>
+                  <Select value={form.metodo_pago} onValueChange={(v) => set("metodo_pago", v)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{METODOS.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Origen del dinero *</Label>
+                  <Select value={form.origen_fondos} onValueChange={(v) => set("origen_fondos", v)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{ORIGENES_FONDOS.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                {form.metodo_pago === "Efectivo" && form.origen_fondos === "Efectivo cobrado en caja" && (
+                  <div className="space-y-1">
+                    <Label>Semana de cobros que aportó el efectivo *</Label>
+                    <Input type="date" value={form.semana_caja_inicio} onChange={(e) => set("semana_caja_inicio", lunesDeSemana(e.target.value))} />
+                    <p className="text-xs text-gray-500">Elige el lunes de esa semana; se guarda como referencia para el cuadre.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {form.forma_pago === "Crédito" && (
+            <div className="rounded-xl border border-amber-100 bg-amber-50 p-3 space-y-2">
+              <Label>Fecha de vencimiento *</Label>
+              <Input type="date" value={form.fecha_vencimiento} onChange={(e) => set("fecha_vencimiento", e.target.value)} />
+              <p className="text-xs text-gray-600">Se propone 30 días después de la compra; puedes ajustarla al plazo acordado.</p>
+            </div>
+          )}
           <div className="space-y-1">
             <Label>Notas</Label>
             <Textarea rows={2} value={form.notas} onChange={(e) => set("notas", e.target.value)} />
           </div>
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="outline" onClick={onClose} disabled={guardando}>Cancelar</Button>
-            <Button onClick={guardar} disabled={!valido || guardando}>
-              {guardando ? "Guardando…" : "Guardar"}
+            <Button onClick={guardar} disabled={!validar() || guardando}>
+              {subiendo ? "Subiendo comprobante…" : guardando ? "Guardando…" : "Guardar gasto"}
             </Button>
           </div>
         </div>
