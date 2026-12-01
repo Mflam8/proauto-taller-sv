@@ -5,6 +5,7 @@
     "categoria": {
       "type": "string",
       "enum": [
+        "Repuestos",
         "Gasto de Taller",
         "Servicio del Local",
         "Suministros y Limpieza",
@@ -15,6 +16,26 @@
     "concepto": {
       "type": "string",
       "description": "Descripci\u00f3n de lo comprado o pagado"
+    },
+    "proveedor_id": {
+      "type": "string",
+      "description": "Proveedor seleccionado del cat\u00e1logo"
+    },
+    "cliente_id": {
+      "type": "string",
+      "description": "Cliente asociado al gasto de un trabajo"
+    },
+    "vehiculo_id": {
+      "type": "string",
+      "description": "Veh\u00edculo asociado al gasto de un trabajo"
+    },
+    "trabajo_id": {
+      "type": "string",
+      "description": "L\u00ednea de trabajo cuyo costo de repuesto se registra"
+    },
+    "comprobante_url": {
+      "type": "string",
+      "description": "URI privado de la factura o comprobante del proveedor"
     },
     "proveedor": {
       "type": "string",
@@ -52,6 +73,11 @@
       "type": "string",
       "format": "date",
       "description": "Fecha de compra o de la factura"
+    },
+    "fecha_vencimiento": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha l\u00edmite de pago acordada con el proveedor"
     },
     "expediente_id": {
       "type": "string",
@@ -91,6 +117,15 @@
           },
           "metodo_pago": {
             "type": "string"
+          },
+          "origen_fondos": {
+            "type": "string",
+            "description": "Caja semanal, banco u otro origen del dinero pagado"
+          },
+          "semana_caja_inicio": {
+            "type": "string",
+            "format": "date",
+            "description": "Lunes de la semana de cobros en efectivo usada como fuente"
           },
           "referencia": {
             "type": "string"
