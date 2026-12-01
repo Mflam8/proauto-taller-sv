@@ -31,7 +31,7 @@ const TABS = [
   { id: "inspeccion", label: "Recepción", icon: ClipboardList },
   { id: "diagnostico", label: "Diagnóstico", icon: Stethoscope },
   { id: "trabajos", label: "Trabajos", icon: Wrench },
-  { id: "materiales", label: "Materiales", icon: Package },
+  { id: "materiales", label: "Repuestos del cliente", icon: Package },
   { id: "recepcion", label: "Conformidad", icon: ShieldCheck },
   { id: "caja", label: "Caja", icon: DollarSign },
   { id: "cierre", label: "Cierre", icon: TruckIcon },
@@ -149,7 +149,7 @@ export default function ExpedienteVista() {
     { id: "inspeccion", label: "Recepción", complete: recepcionResuelta },
     { id: "diagnostico", label: "Diagnóstico", complete: diagnosticos.some(item => item.estado === "Completado") },
     { id: "trabajos", label: "Trabajos", complete: trabajosCompletados },
-    { id: "materiales", label: "Materiales", complete: materialesCompletados },
+    { id: "materiales", label: "Repuestos del cliente", complete: materialesCompletados },
   ];
   const siguienteEtapa = etapas.find(etapa => !etapa.complete)?.label;
   const etapaPorId = Object.fromEntries(etapas.map(etapa => [etapa.id, etapa]));
