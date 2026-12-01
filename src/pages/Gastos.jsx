@@ -18,6 +18,9 @@ const aFecha = (d) =>
 
 const usd = (n) => `$${(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const redondear = (n) => Math.round((n || 0) * 100) / 100;
+const lineasGastoRepuesto = (g) => Array.isArray(g?.detalles_repuestos) && g.detalles_repuestos.length
+  ? g.detalles_repuestos
+  : (g?.trabajo_id ? [{ trabajo_id: g.trabajo_id, costo_total: g.monto }] : []);
 const diaCorto = (s) => {
   if (!s) return "";
   const [y, m, d] = s.split("-");
@@ -115,14 +118,15 @@ export default function Gastos() {
   const etiquetaPeriodo = `${diaCorto(fechaInicioPeriodo)} al ${diaCorto(fechaFinPeriodo)}`;
   const trabajosMap = Object.fromEntries(trabajos.map((t) => [t.id, t]));
   const expedientesMap = Object.fromEntries(expedientes.map((e) => [e.id, e]));
-  const trabajoIdsPeriodo = new Set(gastosPeriodo.filter((g) => g.categoria === "Repuestos" && g.trabajo_id).map((g) => g.trabajo_id));
-  const costosPorTrabajo = gastos.filter((g) => g.categoria === "Repuestos" && g.trabajo_id).reduce((acc, g) => {
-    acc[g.trabajo_id] = (acc[g.trabajo_id] || 0) + (Number(g.monto) || 0);
+  const trabajoIdsPeriodo = new Set(gastosPeriodo.filter((g) => g.categoria === "Repuestos").flatMap(lineasGastoRepuesto).map((d) => d.trabajo_id).filter(Boolean));
+  const costosPorTrabajo = gastos.filter((g) => g.categoria === "Repuestos").flatMap((g) => lineasGastoRepuesto(g).map((d) => ({ ...d, gasto: g }))).reduce((acc, d) => {
+    if (!d.trabajo_id) return acc;
+    acc[d.trabajo_id] = (acc[d.trabajo_id] || 0) + (Number(d.costo_total) || 0);
     return acc;
   }, {});
   const margenes = [...trabajoIdsPeriodo].map((id) => {
     const trabajo = trabajosMap[id];
-    const gasto = gastosPeriodo.find((g) => g.trabajo_id === id);
+    const gasto = gastosPeriodo.find((g) => lineasGastoRepuesto(g).some((d) => d.trabajo_id === id));
     const expediente = expedientesMap[trabajo?.expediente_id || gasto?.expediente_id];
     const costo = redondear(costosPorTrabajo[id] || 0);
     const venta = Number(trabajo?.subtotal) || 0;
@@ -306,12 +310,12 @@ export default function Gastos() {
         ) : (
           <div className="mt-3 overflow-x-auto">
             <Table>
-              <TableHeader><TableRow><TableHead>Expediente</TableHead><TableHead>Repuesto</TableHead><TableHead>Proveedor</TableHead><TableHead className="text-right">Venta al cliente</TableHead><TableHead className="text-right">Costo proveedor</TableHead><TableHead className="text-right">Margen bruto</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Expediente</TableHead><TableHead>Repuesto</TableHead><TableHead>Factura / proveedor</TableHead><TableHead className="text-right">Venta al cliente</TableHead><TableHead className="text-right">Costo proveedor</TableHead><TableHead className="text-right">Margen bruto</TableHead></TableRow></TableHeader>
               <TableBody>{margenes.map((m) => (
                 <TableRow key={m.id}>
                   <TableCell>{m.expediente?.numero_expediente || "—"}</TableCell>
                   <TableCell>{m.trabajo?.descripcion || "—"}</TableCell>
-                  <TableCell>{m.gasto?.proveedor || "—"}</TableCell>
+                  <TableCell>{[m.gasto?.numero_factura, m.gasto?.proveedor].filter(Boolean).join(" · ") || "—"}</TableCell>
                   <TableCell className="text-right">{usd(m.venta)}</TableCell>
                   <TableCell className="text-right">{usd(m.costo)}</TableCell>
                   <TableCell className={`text-right font-semibold ${m.margen >= 0 ? "text-green-700" : "text-red-700"}`}>{usd(m.margen)}</TableCell>
