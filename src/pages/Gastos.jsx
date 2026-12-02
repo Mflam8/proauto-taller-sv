@@ -119,9 +119,16 @@ export default function Gastos() {
   const trabajosMap = Object.fromEntries(trabajos.map((t) => [t.id, t]));
   const expedientesMap = Object.fromEntries(expedientes.map((e) => [e.id, e]));
   const trabajoIdsPeriodo = new Set(gastosPeriodo.filter((g) => g.categoria === "Repuestos").flatMap(lineasGastoRepuesto).map((d) => d.trabajo_id).filter(Boolean));
-  const costosPorTrabajo = gastos.filter((g) => g.categoria === "Repuestos").flatMap((g) => lineasGastoRepuesto(g).map((d) => ({ ...d, gasto: g }))).reduce((acc, d) => {
-    if (!d.trabajo_id) return acc;
-    acc[d.trabajo_id] = (acc[d.trabajo_id] || 0) + (Number(d.costo_total) || 0);
+  const costosPorTrabajo = gastos.filter((g) => g.categoria === "Repuestos").reduce((acc, g) => {
+    const lineas = lineasGastoRepuesto(g);
+    const subtotal = lineas.reduce((s, d) => s + (Number(d.costo_total) || 0), 0);
+    const cargosMenosDescuentos = (Number(g.otros_cargos_monto) || 0) - (Number(g.descuento_monto) || 0);
+    lineas.forEach((d) => {
+      if (!d.trabajo_id) return;
+      const base = Number(d.costo_total) || 0;
+      const prorrateo = subtotal > 0 ? cargosMenosDescuentos * (base / subtotal) : 0;
+      acc[d.trabajo_id] = (acc[d.trabajo_id] || 0) + base + prorrateo;
+    });
     return acc;
   }, {});
   const margenes = [...trabajoIdsPeriodo].map((id) => {
@@ -304,7 +311,7 @@ export default function Gastos() {
 
       <div className="rounded-xl border border-gray-200 bg-white p-4">
         <h2 className="font-semibold text-gray-900">Margen bruto de repuestos</h2>
-        <p className="mt-1 text-xs text-gray-500">Compara el precio registrado en Trabajos con el costo de proveedor vinculado. El margen no descuenta mano de obra ni otros gastos.</p>
+        <p className="mt-1 text-xs text-gray-500">Compara el precio en Trabajos con el costo neto de cada renglón. Flete y descuentos se distribuyen proporcionalmente; el IVA se muestra y cuadra en la factura, pero se mantiene separado del margen para revisión contable. No descuenta mano de obra.</p>
         {margenes.length === 0 ? (
           <p className="py-6 text-center text-sm text-gray-500">No hay compras de repuestos vinculadas a trabajos en este período.</p>
         ) : (
