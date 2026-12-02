@@ -33,6 +33,9 @@ const vacio = (initial = {}) => {
     proveedor_id: initial.proveedor_id || "",
     proveedor: initial.proveedor || "",
     monto: initial.monto ?? "",
+    iva_monto: initial.iva_monto ?? 0,
+    otros_cargos_monto: initial.otros_cargos_monto ?? 0,
+    descuento_monto: initial.descuento_monto ?? 0,
     forma_pago: initial.forma_pago || "",
     metodo_pago: initial.metodo_pago || "Efectivo",
     origen_fondos: initial.origen_fondos || "Efectivo cobrado en caja",
@@ -101,7 +104,8 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
     [gasto]
   );
   const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }));
-  const totalFactura = redondear(form.detalles_repuestos?.reduce((s, d) => s + (Number(d.costo_total) || 0), 0) || 0);
+  const subtotalRepuestos = redondear(form.detalles_repuestos?.reduce((s, d) => s + (Number(d.costo_total) || 0), 0) || 0);
+  const totalFactura = redondear(subtotalRepuestos + (Number(form.iva_monto) || 0) + (Number(form.otros_cargos_monto) || 0) - (Number(form.descuento_monto) || 0));
   const actualizarDetalle = (trabajoId, campo, valor) => setForm((f) => ({
     ...f,
     detalles_repuestos: f.detalles_repuestos.map((d) => d.trabajo_id === trabajoId ? { ...d, [campo]: valor } : d),
@@ -182,6 +186,9 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
         expediente_id: form.expediente_id || "",
         trabajo_id: form.categoria === "Repuestos" && form.detalles_repuestos.length === 1 ? form.detalles_repuestos[0].trabajo_id : "",
         detalles_repuestos: form.categoria === "Repuestos" ? form.detalles_repuestos.map((d) => ({ ...d, cantidad: Number(d.cantidad), costo_total: Math.round(Number(d.costo_total) * 100) / 100 })) : [],
+        iva_monto: form.categoria === "Repuestos" ? redondear(Number(form.iva_monto) || 0) : 0,
+        otros_cargos_monto: form.categoria === "Repuestos" ? redondear(Number(form.otros_cargos_monto) || 0) : 0,
+        descuento_monto: form.categoria === "Repuestos" ? redondear(Number(form.descuento_monto) || 0) : 0,
         notas: form.notas.trim(),
         pagos,
         monto_pagado,
@@ -308,7 +315,7 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
                   <div className="space-y-2">
                     {form.detalles_repuestos.map((d) => (
                       <div key={d.trabajo_id} className="grid grid-cols-1 gap-2 rounded-lg border bg-white p-3 sm:grid-cols-[1fr_100px_140px_auto] sm:items-end">
-                        <div><p className="text-sm font-medium">{d.descripcion || trabajos.find((t) => t.id === d.trabajo_id)?.descripcion || "Repuesto"}</p><p className="text-xs text-gray-500">Costo asignado de esta factura</p></div>
+                        <div><p className="text-sm font-medium">{d.descripcion || trabajos.find((t) => t.id === d.trabajo_id)?.descripcion || "Repuesto"}</p><p className="text-xs text-gray-500">Subtotal de esta línea antes de IVA</p></div>
                         <div className="space-y-1"><Label>Cantidad</Label><Input type="number" min="1" step="1" value={d.cantidad} onChange={(e) => actualizarDetalle(d.trabajo_id, "cantidad", e.target.value)} /></div>
                         <div className="space-y-1"><Label>Costo total ($)</Label><Input type="number" min="0.01" step="0.01" value={d.costo_total} onChange={(e) => actualizarDetalle(d.trabajo_id, "costo_total", e.target.value)} /></div>
                         <Button type="button" variant="ghost" size="sm" onClick={() => quitarRepuesto(d.trabajo_id)}>Quitar</Button>
