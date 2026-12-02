@@ -58,6 +58,21 @@
       "type": "string",
       "description": "URI privado de la factura o comprobante del proveedor"
     },
+    "iva_monto": {
+      "type": "number",
+      "default": 0,
+      "description": "IVA total mostrado en la factura del proveedor"
+    },
+    "otros_cargos_monto": {
+      "type": "number",
+      "default": 0,
+      "description": "Flete u otros cargos de la factura del proveedor"
+    },
+    "descuento_monto": {
+      "type": "number",
+      "default": 0,
+      "description": "Descuento aplicado en la factura del proveedor"
+    },
     "proveedor": {
       "type": "string",
       "description": "Proveedor o beneficiario del gasto"
