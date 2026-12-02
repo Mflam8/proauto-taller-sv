@@ -346,11 +346,20 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1">
-              <Label>Monto total de la factura ($)</Label>
-              <p className="rounded-md border bg-gray-50 px-3 py-2 text-sm font-semibold">{"$" + Number(esCompraRepuesto ? totalFactura : form.monto || 0).toFixed(2)}</p>
-              {esCompraRepuesto && <p className="text-xs text-gray-500">Total calculado a partir de los costos de los repuestos agregados.</p>}
-            </div>
+            {esCompraRepuesto ? (
+              <div className="space-y-2 sm:col-span-2 rounded-lg border bg-gray-50 p-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="space-y-1"><Label>IVA de la factura ($)</Label><Input type="number" min="0" step="0.01" value={form.iva_monto} onChange={(e) => set("iva_monto", e.target.value)} /></div>
+                  <div className="space-y-1"><Label>Flete y otros cargos ($)</Label><Input type="number" min="0" step="0.01" value={form.otros_cargos_monto} onChange={(e) => set("otros_cargos_monto", e.target.value)} /></div>
+                  <div className="space-y-1"><Label>Descuento ($)</Label><Input type="number" min="0" step="0.01" value={form.descuento_monto} onChange={(e) => set("descuento_monto", e.target.value)} /></div>
+                </div>
+                <div className="flex justify-between border-t pt-2 text-sm"><span>Subtotal de repuestos</span><strong>${subtotalRepuestos.toFixed(2)}</strong></div>
+                <div className="flex justify-between text-base"><span className="font-semibold">Total de la factura</span><strong>${totalFactura.toFixed(2)}</strong></div>
+                <p className="text-xs text-gray-500">El total pagado o pendiente incluye IVA y otros cargos. El margen asigna flete y descuentos a los repuestos en proporción a su subtotal; el IVA queda separado para revisión contable.</p>
+              </div>
+            ) : (
+              <div className="space-y-1"><Label>Monto total del gasto ($)</Label><p className="rounded-md border bg-gray-50 px-3 py-2 text-sm font-semibold">{"$" + Number(form.monto || 0).toFixed(2)}</p></div>
+            )}
           </div>
 
           {form.forma_pago === "Contado" && (
