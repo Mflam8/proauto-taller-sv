@@ -131,7 +131,7 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
   const validar = () => {
     const monto = form.categoria === "Repuestos" ? totalFactura : Number(form.monto);
     if (!form.concepto.trim() || !Number.isFinite(monto) || monto <= 0 || !form.fecha_compra || !form.forma_pago) return false;
-    if (form.categoria === "Repuestos" && (!form.proveedor_id || !form.cliente_id || !form.vehiculo_id || !form.expediente_id || !form.detalles_repuestos?.length || form.detalles_repuestos.some((d) => !d.trabajo_id || !Number(d.cantidad) || Number(d.cantidad) <= 0 || !Number(d.costo_total) || Number(d.costo_total) <= 0))) return false;
+    if (form.categoria === "Repuestos" && (Number(form.iva_monto) < 0 || Number(form.otros_cargos_monto) < 0 || Number(form.descuento_monto) < 0 || Number(form.descuento_monto) > subtotalRepuestos + Number(form.otros_cargos_monto || 0) || !form.proveedor_id || !form.cliente_id || !form.vehiculo_id || !form.expediente_id || !form.detalles_repuestos?.length || form.detalles_repuestos.some((d) => !d.trabajo_id || !Number(d.cantidad) || Number(d.cantidad) <= 0 || !Number(d.costo_total) || Number(d.costo_total) <= 0))) return false;
     if (form.forma_pago === "Contado" && (!form.fecha_pago || !form.metodo_pago || !form.origen_fondos)) return false;
     if (form.forma_pago === "Crédito" && !form.fecha_vencimiento) return false;
     if (form.metodo_pago === "Efectivo" && form.origen_fondos === "Efectivo cobrado en caja" && !form.semana_caja_inicio) return false;
