@@ -61,6 +61,7 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
   const [subiendo, setSubiendo] = useState(false);
   const [archivo, setArchivo] = useState(null);
   const [clientes, setClientes] = useState([]);
+  const [busquedaCliente, setBusquedaCliente] = useState("");
   const [vehiculos, setVehiculos] = useState([]);
   const [expedientes, setExpedientes] = useState([]);
   const [trabajos, setTrabajos] = useState([]);
@@ -71,12 +72,16 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
     if (!open) return;
     setArchivo(null);
     setTrabajoParaAgregar("");
+    setBusquedaCliente("");
     setForm(vacio(gasto || initialData));
     Promise.all([
       base44.entities.Cliente.list("nombre_completo", 500),
       base44.entities.Proveedor.filter({ activo: true }, "nombre", 500),
     ]).then(([cs, ps]) => {
-      setClientes(Array.isArray(cs) ? cs : cs.items || []);
+      const listaClientes = Array.isArray(cs) ? cs : cs.items || [];
+      setClientes(listaClientes);
+      const clienteInicialId = (gasto || initialData).cliente_id;
+      setBusquedaCliente(listaClientes.find((c) => c.id === clienteInicialId)?.nombre_completo || "");
       setProveedores(Array.isArray(ps) ? ps : ps.items || []);
     });
   }, [open, gasto, initialData]);
@@ -118,6 +123,10 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
   };
   const quitarRepuesto = (trabajoId) => setForm((f) => ({ ...f, detalles_repuestos: f.detalles_repuestos.filter((d) => d.trabajo_id !== trabajoId) }));
   const cambiarCliente = (id) => setForm((f) => ({ ...f, cliente_id: id === NINGUNO ? "" : id, vehiculo_id: "", expediente_id: "", trabajo_id: "", detalles_repuestos: [] }));
+  const seleccionarCliente = (cliente) => {
+    setForm((f) => ({ ...f, cliente_id: cliente.id, vehiculo_id: "", expediente_id: "", trabajo_id: "", detalles_repuestos: [] }));
+    setBusquedaCliente(cliente.nombre_completo);
+  };
   const cambiarVehiculo = (id) => setForm((f) => ({ ...f, vehiculo_id: id === NINGUNO ? "" : id, expediente_id: "", trabajo_id: "", detalles_repuestos: [] }));
   const cambiarExpediente = (id) => setForm((f) => ({ ...f, expediente_id: id === NINGUNO ? "" : id, trabajo_id: "", detalles_repuestos: [] }));
   const cambiarFechaCompra = (valor) => setForm((f) => ({
@@ -206,6 +215,9 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
   };
 
   const selectedProveedor = proveedores.find((p) => p.id === form.proveedor_id);
+  const clientesFiltrados = busquedaCliente.trim()
+    ? clientes.filter((c) => (c.nombre_completo || "").toLocaleLowerCase("es").includes(busquedaCliente.trim().toLocaleLowerCase("es")))
+    : [];
   const esCompraRepuesto = form.categoria === "Repuestos";
   const disabledCliente = !!initialData.cliente_id && !editando;
   const opcionExpediente = (e) => {
@@ -272,13 +284,32 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label>Cliente *</Label>
-                  <Select value={form.cliente_id || NINGUNO} disabled={disabledCliente} onValueChange={cambiarCliente}>
-                    <SelectTrigger><SelectValue placeholder="Seleccionar cliente" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NINGUNO}>Seleccionar cliente</SelectItem>
-                      {clientes.map((c) => <SelectItem key={c.id} value={c.id}>{c.nombre_completo}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  <Input
+                    value={busquedaCliente}
+                    disabled={disabledCliente}
+                    onChange={(e) => {
+                      setBusquedaCliente(e.target.value);
+                      if (form.cliente_id) cambiarCliente(NINGUNO);
+                    }}
+                    placeholder="Escribe el nombre para buscar"
+                    autoComplete="off"
+                  />
+                  {!disabledCliente && !form.cliente_id && busquedaCliente.trim() && (
+                    <div className="max-h-48 overflow-y-auto rounded-md border bg-white shadow-sm" role="listbox" aria-label="Resultados de clientes">
+                      {clientesFiltrados.length ? clientesFiltrados.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          role="option"
+                          aria-selected="false"
+                          onClick={() => seleccionarCliente(c)}
+                          className="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 focus:bg-gray-100 focus:outline-none"
+                        >
+                          {c.nombre_completo}
+                        </button>
+                      )) : <p className="px-3 py-2 text-sm text-gray-500">No se encontraron clientes.</p>}
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <Label>Vehículo *</Label>
