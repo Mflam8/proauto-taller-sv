@@ -9,6 +9,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import ReciboPrint from "@/components/facturacion/ReciboPrint";
+import EnviarDocumentoDialog from "@/components/correo/EnviarDocumentoDialog";
+import { payloadFactura } from "@/lib/documentosCorreo";
+import { cargarConCache } from "@/lib/offline";
 import { useToast } from "@/components/ui/use-toast";
 import { puedeImprimirFactura } from "@/lib/permissions";
 
@@ -17,7 +20,7 @@ export default function FacturaDetalle({ factura }) {
   const queryClient = useQueryClient();
   const { data: usuario } = useQuery({ queryKey: ['me'], queryFn: () => base44.auth.me() });
   const puedeImprimir = puedeImprimirFactura(usuario);
-  const [enviandoCorreo, setEnviandoCorreo] = useState(false);
+  const [showEnviar, setShowEnviar] = useState(false);
   const [showCerrarDialog, setShowCerrarDialog] = useState(false);
   const [motivoCierre, setMotivoCierre] = useState("");
   const [cerrando, setCerrando] = useState(false);
@@ -56,13 +59,17 @@ export default function FacturaDetalle({ factura }) {
   };
   const { data: cliente } = useQuery({
     queryKey: ['cliente', factura.cliente_id],
-    queryFn: () => base44.entities.Cliente.list().then(clientes => clientes.find(c => c.id === factura.cliente_id)),
+    queryFn: () => cargarConCache('clientes', () =>
+      base44.entities.Cliente.filter({}, { limit: 2000, sort: 'nombre_completo' }).then(p => p.items)
+    ).then(clientes => clientes.find(c => c.id === factura.cliente_id)),
     enabled: !!factura.cliente_id,
   });
 
   const { data: vehiculo } = useQuery({
     queryKey: ['vehiculo', factura.vehiculo_id],
-    queryFn: () => base44.entities.Vehiculo.list().then(vehiculos => vehiculos.find(v => v.id === factura.vehiculo_id)),
+    queryFn: () => cargarConCache('vehiculos', () =>
+      base44.entities.Vehiculo.filter({}, { limit: 2000 }).then(p => p.items)
+    ).then(vehiculos => vehiculos.find(v => v.id === factura.vehiculo_id)),
     enabled: !!factura.vehiculo_id,
   });
 
@@ -113,71 +120,12 @@ export default function FacturaDetalle({ factura }) {
     }).catch(() => {});
   };
 
-  const handleEnviarCorreo = async () => {
-    const correo = cliente?.email;
-    if (!correo) {
-      toast({
-        variant: "destructive",
-        title: "Sin correo electrónico",
-        description: "Este cliente no tiene correo registrado. Agrégalo en su perfil.",
-      });
-      return;
-    }
-
-    setEnviandoCorreo(true);
-    try {
-      const res = await base44.functions.invoke('enviarFacturaPDF', {
-        to: correo,
-        factura: {
-          id: factura.id,
-          numero_factura: factura.numero_factura,
-          fecha_emision: factura.fecha_emision,
-          fecha_vencimiento: factura.fecha_vencimiento,
-          forma_pago: factura.forma_pago,
-          items: itemsFacturadosOrdenados,
-          subtotal: factura.subtotal || 0,
-          importe_neto: factura.importe_neto,
-          iva: factura.iva || 0,
-          total: factura.total || 0,
-          monto_pagado: factura.monto_pagado || 0,
-          saldo_pendiente: factura.saldo_pendiente,
-          estado_pago: factura.estado_pago,
-        },
-        cliente: cliente ? {
-          nombre_completo: cliente.nombre_completo,
-          telefono: cliente.telefono,
-          email: cliente.email,
-        } : null,
-        vehiculo: vehiculo ? {
-          marca: vehiculo.marca,
-          modelo: vehiculo.modelo,
-          placa: vehiculo.placa,
-          anio: vehiculo.anio,
-          color: vehiculo.color,
-        } : null,
-      });
-      if (res.data?.error) throw new Error(res.data.error);
-      toast({
-        title: "Correo enviado",
-        description: `El recibo se envió a ${correo}`,
-      });
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Error al enviar",
-        description: error.message || "No se pudo enviar el correo.",
-      });
-    } finally {
-      setEnviandoCorreo(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       {/* Encabezado */}
       <Card className="border-0 shadow-md">
         <CardHeader className="bg-gradient-to-r from-[#E31E24] to-[#B71C1C] text-white rounded-t-lg">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex items-center gap-3">
               <Receipt className="w-8 h-8" />
               <div>
@@ -192,7 +140,7 @@ export default function FacturaDetalle({ factura }) {
                 )}
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               {puedeImprimir && (
                 <Button
                   onClick={handleImprimirRecibo}
@@ -205,21 +153,14 @@ export default function FacturaDetalle({ factura }) {
                   Imprimir Recibo
                 </Button>
               )}
-              {puedeImprimir && (
-                <Button
-                  onClick={handleEnviarCorreo}
-                  disabled={enviandoCorreo}
-                  className="bg-white text-blue-600 hover:bg-blue-50 gap-2"
-                  size="sm"
-                >
-                  {enviandoCorreo ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Mail className="w-4 h-4" />
-                  )}
-                  {enviandoCorreo ? "Enviando..." : "Enviar Correo"}
-                </Button>
-              )}
+              <Button
+                onClick={() => setShowEnviar(true)}
+                className="bg-white text-blue-600 hover:bg-blue-50 gap-2"
+                size="sm"
+              >
+                <Mail className="w-4 h-4" />
+                Enviar Correo
+              </Button>
               <div className="flex items-center gap-3">
                 {puedeImprimir && factura.estado_pago !== 'Pagada' && factura.estado_pago !== 'Cerrada' && (
                   <Button
@@ -478,6 +419,17 @@ export default function FacturaDetalle({ factura }) {
           </div>
         </DialogContent>
       </Dialog>
+
+      <EnviarDocumentoDialog
+        open={showEnviar}
+        onClose={() => setShowEnviar(false)}
+        tipo="Factura"
+        numero={factura.numero_factura || factura.id.slice(0, 8)}
+        funcion="enviarFacturaPDF"
+        cliente={cliente}
+        construirPayload={(correo) => payloadFactura(factura, cliente, vehiculo, correo, itemsFacturadosOrdenados)}
+        onCorreoGuardado={(correo) => (cliente ? base44.entities.Cliente.update(cliente.id, { email: correo }) : null)}
+      />
     </div>
   );
 }

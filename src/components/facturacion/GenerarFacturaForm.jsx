@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Save, Receipt, User, Car, Trash2, Plus, UserCheck } from "lucide-react";
 import ClienteCombobox from "@/components/clientes/ClienteCombobox";
+import { estaEnLinea } from "@/lib/offline";
 
 const IVA_RATE = 0.13;
 
@@ -154,6 +155,10 @@ export default function GenerarFacturaForm({ expediente, cliente, vehiculo, onSu
 
   const handleGenerar = () => {
     if (generandoRef.current) return;
+    if (!estaEnLinea()) {
+      setErrorMsg("Necesitas conexión para generar la factura (el número lo asigna el sistema). Inténtalo cuando vuelva el internet.");
+      return;
+    }
     generandoRef.current = true;
     setErrorMsg("");
     createFacturaMutation.mutate(undefined, {

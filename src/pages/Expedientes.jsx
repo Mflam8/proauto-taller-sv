@@ -12,6 +12,7 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import ExpedienteForm from "@/components/expedientes/ExpedienteForm";
 import { esTecnico } from "@/lib/permissions";
+import { cargarConCache } from "@/lib/offline";
 
 const ESTADOS = [
   "Todos", "Recibido", "En Diagnóstico", "Esperando Aprobación", "Aprobado",
@@ -46,17 +47,21 @@ export default function Expedientes() {
 
   const { data: expedientes = [], isLoading } = useQuery({
     queryKey: ["expedientes"],
-    queryFn: () => base44.entities.Expediente.list("-created_date"),
+    queryFn: () => cargarConCache("expedientes", () => base44.entities.Expediente.list("-created_date")),
   });
 
   const { data: clientes = [] } = useQuery({
     queryKey: ["clientes"],
-    queryFn: () => base44.entities.Cliente.list(),
+    queryFn: () => cargarConCache("clientes", () =>
+      base44.entities.Cliente.filter({}, { limit: 2000, sort: "nombre_completo" }).then(p => p.items)
+    ),
   });
 
   const { data: vehiculos = [] } = useQuery({
     queryKey: ["vehiculos"],
-    queryFn: () => base44.entities.Vehiculo.list(),
+    queryFn: () => cargarConCache("vehiculos", () =>
+      base44.entities.Vehiculo.filter({}, { limit: 2000 }).then(p => p.items)
+    ),
   });
 
   const clienteMap = Object.fromEntries(clientes.map(c => [c.id, c]));

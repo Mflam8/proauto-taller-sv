@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import SidebarNav from "@/components/layout/SidebarNav";
+import EstadoConexion from "@/components/offline/EstadoConexion";
+import { useSincronizacionAutomatica } from "@/hooks/useOffline";
 import { base44 } from "@/api/base44Client";
 import {
   LayoutDashboard,
@@ -165,6 +167,8 @@ const navigationItems = [
 
 export default function Layout({ children, currentPageName }) {
   const location = useLocation();
+  // Sincroniza sola lo que se guardó sin conexión al recuperar el internet.
+  useSincronizacionAutomatica();
   const [user, setUser] = useState(null);
   // Vista previa de perfiles: solo Super Admin, afecta lo que se ve en pantalla (los permisos reales no cambian).
   const perfilSimulado = esDueno(user) ? leerPerfilSimulado() : null;
@@ -248,6 +252,7 @@ export default function Layout({ children, currentPageName }) {
 
           <SidebarFooter className="border-t border-gray-100 p-4">
             <div className="space-y-3">
+              <EstadoConexion />
               {user && (
                 <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
                   <div className="w-10 h-10 bg-gradient-to-br from-[#E31E24] to-[#B71C1C] rounded-full flex items-center justify-center shadow-md">
@@ -317,6 +322,9 @@ export default function Layout({ children, currentPageName }) {
                   <FolderOpen className="h-4 w-4" /> Expedientes
                 </Link>
               )}
+            </div>
+            <div className="mt-1.5 empty:hidden">
+              <EstadoConexion compacto />
             </div>
           </header>
 
