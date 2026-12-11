@@ -20,12 +20,15 @@ import {
 } from "lucide-react";
 import StatsCard from "../components/dashboard/StatsCard";
 import AnalyticsWidget from "../components/dashboard/AnalyticsWidget";
+import { puedeVerFacturacionHistorica } from "@/lib/permissions";
 import { motion } from "framer-motion";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import ClienteForm from "../components/clientes/ClienteForm";
 
 export default function Dashboard() {
   const [showNuevoCliente, setShowNuevoCliente] = useState(false);
+  const { data: usuario } = useQuery({ queryKey: ['me'], queryFn: () => base44.auth.me() });
+  const mostrarFacturacionHistorica = Boolean(usuario && puedeVerFacturacionHistorica(usuario));
 
   const { data: clientes = [] } = useQuery({
     queryKey: ['clientes'],
@@ -151,14 +154,16 @@ export default function Dashboard() {
             trend="5%"
             trendUp={true}
           />
-          <StatsCard
-            title="Facturación Total"
-            value={`$${facturasTotal.toFixed(2)}`}
-            icon={DollarSign}
-            color="red"
-            trend="18%"
-            trendUp={true}
-          />
+          {mostrarFacturacionHistorica && (
+            <StatsCard
+              title="Facturación Total"
+              value={`$${facturasTotal.toFixed(2)}`}
+              icon={DollarSign}
+              color="red"
+              trend="18%"
+              trendUp={true}
+            />
+          )}
         </div>
 
         {/* Alerts & Quick Stats */}

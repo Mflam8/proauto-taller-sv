@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { DollarSign, Search, Plus, Eye, Receipt, CreditCard, AlertCircle, CheckCircle, Clock, Lock } from "lucide-react";
-import { puedeCobrar } from "@/lib/permissions";
+import { puedeCobrar, puedeVerFacturacionHistorica } from "@/lib/permissions";
 import { cargarConCache } from "@/lib/offline";
 import { motion, AnimatePresence } from "framer-motion";
 import FacturaDetalle from "../components/facturacion/FacturaDetalle.jsx";
@@ -44,6 +44,7 @@ export default function Facturacion() {
 
   const { data: usuario } = useQuery({ queryKey: ['me'], queryFn: () => base44.auth.me() });
   const puedeRegistrarPagos = puedeCobrar(usuario);
+  const mostrarFacturacionHistorica = Boolean(usuario && puedeVerFacturacionHistorica(usuario));
 
   const getClienteNombre = (clienteId) => {
     const cliente = clientes.find(c => c.id === clienteId);
@@ -118,17 +119,19 @@ export default function Facturacion() {
 
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
-          <Card className="border-0 shadow-md bg-gradient-to-br from-green-50 to-white">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-600">Total Facturado</p>
-                  <p className="text-xl md:text-3xl font-bold text-gray-900 break-words">${totalFacturado.toFixed(2)}</p>
+          {mostrarFacturacionHistorica && (
+            <Card className="border-0 shadow-md bg-gradient-to-br from-green-50 to-white">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-gray-600">Total Facturado</p>
+                    <p className="text-xl md:text-3xl font-bold text-gray-900 break-words">${totalFacturado.toFixed(2)}</p>
+                  </div>
+                  <Receipt className="w-10 h-10 text-green-500" />
                 </div>
-                <Receipt className="w-10 h-10 text-green-500" />
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          )}
 
           <Card className="border-0 shadow-md bg-gradient-to-br from-blue-50 to-white">
             <CardContent className="p-6">

@@ -11,6 +11,14 @@ const estaRestringido = (user) =>
 export const puedeDescargarPDFs = (user) => !estaRestringido(user);
 export const puedeVerReportesAnuales = (user) => !estaRestringido(user);
 
+const CORREOS_SIN_FACTURACION_HISTORICA = [
+  "yaniraproautotaller@gmail.com",
+  "mauricioproautotaller@gmail.com",
+];
+
+export const puedeVerFacturacionHistorica = (user) =>
+  !!user?.email && !CORREOS_SIN_FACTURACION_HISTORICA.includes(user.email.toLowerCase());
+
 // SUPER ADMIN: cuentas con acceso total (control interno de facturas incluido).
 const CORREOS_ACCESO_TOTAL = [
   "proautotallersv@gmail.com",
