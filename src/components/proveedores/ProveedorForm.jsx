@@ -47,7 +47,10 @@ export default function ProveedorForm({ proveedor, onClose }) {
     if (proveedor?.id) {
       updateMutation.mutate({ id: proveedor.id, data: formData });
     } else {
-      createMutation.mutate(formData);
+      const data = { ...formData };
+      if (!data.email?.trim()) delete data.email;
+      else data.email = data.email.trim();
+      createMutation.mutate(data);
     }
   };
 
@@ -217,6 +220,12 @@ export default function ProveedorForm({ proveedor, onClose }) {
           </div>
         </div>
       </div>
+
+      {(createMutation.isError || updateMutation.isError) && (
+        <p role="alert" className="text-sm text-red-600">
+          {createMutation.error?.message || updateMutation.error?.message || "No se pudo guardar el proveedor."}
+        </p>
+      )}
 
       <div className="flex justify-end gap-3 pt-4 border-t">
         <Button
