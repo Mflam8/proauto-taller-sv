@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Save, X, DollarSign } from "lucide-react";
+import { estaEnLinea, encolar, esErrorDeRed } from "@/lib/offline";
 
 export default function PagoForm({ factura, onClose }) {
   const [idempotenciaId] = useState(() => crypto.randomUUID());
@@ -43,12 +44,32 @@ export default function PagoForm({ factura, onClose }) {
       queryClient.invalidateQueries({ queryKey: ['expedientes'] });
       onClose();
     },
-    onError: (error) => toast({
-      variant: 'destructive',
-      title: 'No se registró el pago',
-      description: error.message || 'Verifica el saldo y vuelve a intentarlo.',
-    }),
+    onError: (error) => {
+      if (esErrorDeRed(error)) {
+        guardarSinConexion();
+        return;
+      }
+      toast({
+        variant: 'destructive',
+        title: 'No se registró el pago',
+        description: error.message || 'Verifica el saldo y vuelve a intentarlo.',
+      });
+    },
   });
+
+  // Guarda el cobro en el teléfono; registrarPago lo aplica una sola vez al reconectar.
+  const guardarSinConexion = () => {
+    encolar({
+      tipo: 'pago',
+      payload: { ...formData, factura_id: factura.id, idempotencia_id: idempotenciaId },
+      descripcion: `Pago $${formData.monto} · Factura ${factura.numero_factura || factura.id.slice(0, 8)}`,
+    });
+    toast({
+      title: 'Pago guardado sin conexión',
+      description: 'Se registrará cuando vuelva el internet. No se cobra dos veces.',
+    });
+    onClose();
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -58,6 +79,10 @@ export default function PagoForm({ factura, onClose }) {
     }
     if (formData.monto <= 0) {
       alert('El monto debe ser mayor a 0');
+      return;
+    }
+    if (!estaEnLinea()) {
+      guardarSinConexion();
       return;
     }
     createPagoMutation.mutate(formData);
@@ -197,7 +222,7 @@ export default function PagoForm({ factura, onClose }) {
           className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white shadow-md"
         >
           <Save className="w-4 h-4 mr-2" />
-          {createPagoMutation.isPending ? 'Registrando...' : 'Registrar Pago'}
+          {createPagoMutation.isPending ? 'Registrando...' : estaEnLinea() ? 'Registrar Pago' : 'Guardar en el teléfono'}
         </Button>
       </div>
     </form>

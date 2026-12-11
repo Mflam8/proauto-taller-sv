@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { DollarSign, Search, Plus, Eye, Receipt, CreditCard, AlertCircle, CheckCircle, Clock, Lock } from "lucide-react";
 import { puedeCobrar } from "@/lib/permissions";
+import { cargarConCache } from "@/lib/offline";
 import { motion, AnimatePresence } from "framer-motion";
 import FacturaDetalle from "../components/facturacion/FacturaDetalle.jsx";
 import PagoForm from "../components/facturacion/PagoForm.jsx";
@@ -23,19 +24,21 @@ export default function Facturacion() {
 
   const { data: facturas = [], isLoading } = useQuery({
     queryKey: ['facturas'],
-    queryFn: () => base44.entities.Factura.list('-fecha_emision'),
+    queryFn: () => cargarConCache('facturas', () => base44.entities.Factura.list('-fecha_emision')),
     initialData: [],
   });
 
   const { data: clientes = [] } = useQuery({
     queryKey: ['clientes'],
-    queryFn: () => base44.entities.Cliente.list(),
+    queryFn: () => cargarConCache('clientes', () =>
+      base44.entities.Cliente.filter({}, { limit: 2000, sort: 'nombre_completo' }).then(p => p.items)
+    ),
     initialData: [],
   });
 
   const { data: pagos = [] } = useQuery({
     queryKey: ['pagos'],
-    queryFn: () => base44.entities.Pago.list('-created_date'),
+    queryFn: () => cargarConCache('pagos', () => base44.entities.Pago.list('-created_date')),
     initialData: [],
   });
 
@@ -108,19 +111,19 @@ export default function Facturacion() {
             <DollarSign className="w-8 h-8 text-white" />
           </div>
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Facturación y Pagos</h1>
-            <p className="text-gray-600">Control de facturas y registro de pagos</p>
+            <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Facturación y Pagos</h1>
+            <p className="text-sm text-gray-600 md:text-base">Control de facturas y registro de pagos</p>
           </div>
         </motion.div>
 
         {/* Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
           <Card className="border-0 shadow-md bg-gradient-to-br from-green-50 to-white">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-600">Total Facturado</p>
-                  <p className="text-3xl font-bold text-gray-900">${totalFacturado.toFixed(2)}</p>
+                  <p className="text-xl md:text-3xl font-bold text-gray-900 break-words">${totalFacturado.toFixed(2)}</p>
                 </div>
                 <Receipt className="w-10 h-10 text-green-500" />
               </div>
@@ -132,7 +135,7 @@ export default function Facturacion() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-600">Total Cobrado</p>
-                  <p className="text-3xl font-bold text-gray-900">${totalCobrado.toFixed(2)}</p>
+                  <p className="text-xl md:text-3xl font-bold text-gray-900 break-words">${totalCobrado.toFixed(2)}</p>
                 </div>
                 <CreditCard className="w-10 h-10 text-blue-500" />
               </div>
@@ -144,7 +147,7 @@ export default function Facturacion() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-600">Por Cobrar</p>
-                  <p className="text-3xl font-bold text-gray-900">${pendienteCobro.toFixed(2)}</p>
+                  <p className="text-xl md:text-3xl font-bold text-gray-900 break-words">${pendienteCobro.toFixed(2)}</p>
                 </div>
                 <AlertCircle className="w-10 h-10 text-red-500" />
               </div>
@@ -156,7 +159,7 @@ export default function Facturacion() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-600">Facturas Pendientes</p>
-                  <p className="text-3xl font-bold text-gray-900">{facturasPendientes}</p>
+                  <p className="text-xl md:text-3xl font-bold text-gray-900 break-words">{facturasPendientes}</p>
                 </div>
                 <Clock className="w-10 h-10 text-orange-500" />
               </div>

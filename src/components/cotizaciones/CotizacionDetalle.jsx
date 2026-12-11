@@ -1,13 +1,16 @@
-import React from "react";
+import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { User, Car, FileText, Calendar, DollarSign, CheckCircle, XCircle, Download } from "lucide-react";
+import { User, Car, FileText, Calendar, CheckCircle, XCircle, Mail } from "lucide-react";
+import EnviarDocumentoDialog from "@/components/correo/EnviarDocumentoDialog";
+import { payloadCotizacion } from "@/lib/documentosCorreo";
 
 export default function CotizacionDetalle({ cotizacion }) {
   const queryClient = useQueryClient();
+  const [showEnviar, setShowEnviar] = useState(false);
 
   const { data: cliente } = useQuery({
     queryKey: ['cliente', cotizacion.cliente_id],
@@ -70,18 +73,28 @@ export default function CotizacionDetalle({ cotizacion }) {
   return (
     <div className="space-y-6">
       {/* Header con Estado */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
             COT-{cotizacion.numero_cotizacion}
           </h2>
           <p className="text-gray-600">
             Creada: {new Date(cotizacion.created_date).toLocaleDateString()}
           </p>
         </div>
-        <Badge className={`${getEstadoColor(cotizacion.estado)} text-lg px-4 py-2`}>
-          {cotizacion.estado}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge className={`${getEstadoColor(cotizacion.estado)} text-base px-3 py-1.5`}>
+            {cotizacion.estado}
+          </Badge>
+          <Button
+            onClick={() => setShowEnviar(true)}
+            disabled={cotizacion._pendiente}
+            className="bg-gradient-to-r from-[#E31E24] to-[#B71C1C] text-white gap-2"
+          >
+            <Mail className="w-4 h-4" />
+            Enviar por correo
+          </Button>
+        </div>
       </div>
 
       {/* Información del Cliente y Vehículo */}
@@ -228,7 +241,7 @@ export default function CotizacionDetalle({ cotizacion }) {
 
       {/* Acciones */}
       {cotizacion.estado === 'Pendiente' && (
-        <div className="flex gap-3 pt-4 border-t">
+        <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:gap-3">
           <Button
             onClick={() => handleAprobar('Digital')}
             className="flex-1 bg-green-600 hover:bg-green-700 text-white"
@@ -256,6 +269,17 @@ export default function CotizacionDetalle({ cotizacion }) {
           </Button>
         </div>
       )}
+
+      <EnviarDocumentoDialog
+        open={showEnviar}
+        onClose={() => setShowEnviar(false)}
+        tipo="Cotización"
+        numero={`COT-${cotizacion.numero_cotizacion}`}
+        funcion="enviarCotizacionPDF"
+        cliente={cliente}
+        construirPayload={(correo) => payloadCotizacion(cotizacion, cliente, vehiculo, correo)}
+        onCorreoGuardado={(correo) => (cliente ? base44.entities.Cliente.update(cliente.id, { email: correo }) : null)}
+      />
     </div>
   );
 }
