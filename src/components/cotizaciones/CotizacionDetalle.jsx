@@ -291,7 +291,7 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
       )}
 
       {/* Acciones */}
-      {cotizacion.estado === 'Pendiente' && (
+      {cotizacion.estado === 'Pendiente' && cotizacion.vigente !== false && (
         <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:gap-3">
           <Button
             onClick={() => handleAprobar('Digital')}

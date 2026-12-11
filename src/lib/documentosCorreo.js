@@ -5,6 +5,8 @@
 export function numeroCotizacion(cotizacion) {
   const base = String(cotizacion?.numero_cotizacion || cotizacion?.id?.slice(0, 8) || "").trim();
   if (!base) return "COT";
+  // Las cotizaciones guardadas sin internet llevan un número provisional hasta sincronizarse.
+  if (base.toUpperCase().startsWith("COT-TEMP")) return "Sin número";
   return base.toUpperCase().startsWith("COT-") ? base : `COT-${base}`;
 }
 
@@ -35,6 +37,7 @@ export function payloadCotizacion(cotizacion, cliente, vehiculo, correo) {
       id: cotizacion.id,
       numero_cotizacion: cotizacion.numero_cotizacion,
       fecha: cotizacion.created_date || new Date().toISOString(),
+      version: cotizacion.version || 1,
       vigencia_dias: cotizacion.vigencia_dias || 15,
       servicios: cotizacion.servicios || [],
       subtotal: cotizacion.subtotal || 0,

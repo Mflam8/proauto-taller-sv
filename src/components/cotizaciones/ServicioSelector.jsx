@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ChevronsUpDown, Plus, Search } from "lucide-react";
+import { ChevronsUpDown, Plus } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
@@ -57,15 +57,12 @@ export default function ServicioSelector({ servicios = [], onSelect }) {
       </PopoverTrigger>
       <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[280px] p-0" align="end">
         <Command shouldFilter={false}>
-          <div className="flex items-center border-b px-3">
-            <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-            <CommandInput
-              value={busqueda}
-              onValueChange={setBusqueda}
-              placeholder="Buscar o escribir un servicio..."
-              className="h-9"
-            />
-          </div>
+          <CommandInput
+            value={busqueda}
+            onValueChange={setBusqueda}
+            placeholder="Buscar o escribir un servicio..."
+            className="h-9"
+          />
           <CommandList className="max-h-64 overflow-auto">
             {texto && (
               <CommandGroup heading="Servicio nuevo">
