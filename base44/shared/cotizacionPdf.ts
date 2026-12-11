@@ -40,13 +40,13 @@ export async function construirCotizacionPdf(
 
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(22);
-  doc.text("PROAUTO", margin + 36, 16);
-  doc.setFontSize(11);
-  doc.setFont("helvetica", "normal");
-  doc.text("Taller SV", margin + 36, 22);
+  doc.setFontSize(19);
+  doc.text("PROAUTO TALLER SV", margin + 36, 16);
+  doc.setFontSize(7.2);
+  doc.setFont("helvetica", "bold");
+  doc.text("Mecánica general | Enderezado y pintura | Diagnóstico computarizado", margin + 36, 25);
   doc.setFontSize(8);
-  doc.text("Mecanica General  -  Diagnostico Computarizado", margin + 36, 28);
+  doc.setFont("helvetica", "normal");
   doc.text("8 Av Sur Entre 27 y 29 Calle Pte, Santa Ana", margin + 36, 32);
 
   doc.setFont("helvetica", "bold");
@@ -197,7 +197,7 @@ export async function construirCotizacionPdf(
   doc.setTextColor(GRAY_MED);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
-  doc.text("PROAUTO Taller SV  -  8 Av Sur Entre 27 y 29 Calle Pte, Santa Ana", pageW / 2, footerY + 5, { align: "center" });
+  doc.text("PROAUTO TALLER SV  -  8 Av Sur Entre 27 y 29 Calle Pte, Santa Ana", pageW / 2, footerY + 5, { align: "center" });
   doc.text("Tel: 6866-0952 / 2406-8129", pageW / 2, footerY + 9, { align: "center" });
   doc.setFont("helvetica", "bold");
   doc.setTextColor(RED);
