@@ -31,14 +31,14 @@ export default async function (req: Request) {
     // ---- Correo con el PDF adjunto ----
     const { accessToken } = await base44.asServiceRole.connectors.getConnection('gmail');
 
-    const subject = `Cotizacion ${numero} - PROAUTO Taller SV`;
+    const subject = `Cotización ${numero} - PROAUTO Taller SV`;
     const encodedSubject = `=?UTF-8?B?${btoa(unescape(encodeURIComponent(subject)))}?=`;
 
     const bodyText = `Estimado/a ${texto(cliente?.nombre_completo || "")},\n\n` +
-      `Adjunto encontrara la cotizacion ${numero} por un total de $${fmtMoney(cotizacion.total)}.\n` +
-      `Tiene una vigencia de ${cotizacion.vigencia_dias || 15} dias.\n\n` +
+      `Adjunto encontrará la cotización ${numero} por un total de $${fmtMoney(cotizacion.total)}.\n` +
+      `Tiene una vigencia de ${cotizacion.vigencia_dias || 15} días.\n\n` +
       `Si tiene alguna consulta, no dude en contactarnos.\n\n` +
-      `Gracias por preferirnos!\n\nPROAUTO Taller SV\nTel: 6866-0952 / 2406-8129`;
+      `¡Gracias por preferirnos!\n\nPROAUTO Taller SV\nTel: 6866-0952 / 2406-8129`;
 
     const boundary = 'proauto_cot_' + Math.random().toString(36).substring(2);
     const bodyB64 = btoa(unescape(encodeURIComponent(bodyText)));

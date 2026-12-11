@@ -312,7 +312,7 @@ export default function Cotizaciones() {
                               {numeroCotizacion(cotizacion)}
                             </h3>
                             <p className="text-sm text-gray-600">
-                              {new Date(cotizacion.created_date).toLocaleDateString()}
+                              {new Date(cotizacion.created_date).toLocaleDateString("es-SV", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/El_Salvador" })}
                               {Number(cotizacion.version) > 1 ? ` · v${cotizacion.version}` : ""}
                             </p>
                           </div>

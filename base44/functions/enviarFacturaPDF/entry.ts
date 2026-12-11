@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
     doc.setFont("helvetica", "normal");
     doc.text("Taller SV", margin + 36, 22);
     doc.setFontSize(8);
-    doc.text("Mecanica General  -  Diagnostico Computarizado", margin + 36, 28);
+    doc.text("Mecánica General  -  Diagnóstico Computarizado", margin + 36, 28);
     doc.text("8 Av Sur Entre 27 y 29 Calle Pte, Santa Ana", margin + 36, 32);
 
     // "FACTURA" label on right
@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
     doc.setFontSize(8);
     doc.text("FACTURAR A", margin, y);
     if (vehiculo) {
-      doc.text("VEHICULO", pageW / 2 + 5, y);
+      doc.text("VEHÍCULO", pageW / 2 + 5, y);
     }
 
     y += 5;
@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
     if (vehiculo) {
       doc.text(`Placa: ${escapeText(vehiculo.placa || "—")}`, pageW / 2 + 5, y);
       if (vehiculo.anio) {
-        doc.text(`Ano: ${vehiculo.anio}`, pageW / 2 + 5, y + 4);
+        doc.text(`Año: ${vehiculo.anio}`, pageW / 2 + 5, y + 4);
       }
       if (vehiculo.color) {
         doc.text(`Color: ${escapeText(vehiculo.color)}`, pageW / 2 + 5, y + 8);
@@ -149,7 +149,7 @@ Deno.serve(async (req) => {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
     doc.text("CANT.", tableX + 2, y + 5);
-    doc.text("DESCRIPCION", tableX + colCant + 2, y + 5);
+    doc.text("DESCRIPCIÓN", tableX + colCant + 2, y + 5);
     doc.text("P. UNIT.", tableX + colCant + colDesc + 2, y + 5);
     doc.text("TOTAL", tableX + colCant + colDesc + colPrecio + 2, y + 5);
 
@@ -277,7 +277,7 @@ Deno.serve(async (req) => {
     doc.setFont("helvetica", "bold");
     doc.setTextColor(RED);
     doc.setFontSize(9);
-    doc.text("Gracias por preferirnos!", pageW / 2, footerY + 15, { align: "center" });
+    doc.text("¡Gracias por preferirnos!", pageW / 2, footerY + 15, { align: "center" });
 
     // Generate PDF bytes
     const pdfArrayBuffer = doc.output('arraybuffer');
@@ -290,9 +290,9 @@ Deno.serve(async (req) => {
     const encodedSubject = `=?UTF-8?B?${btoa(unescape(encodeURIComponent(subject)))}?=`;
 
     const bodyText = `Estimado/a ${cliente?.nombre_completo || ""},\n\n` +
-      `Adjunto encontrara su factura ${numeroFactura} por un total de $${fmtMoney(factura.total)}.\n\n` +
+      `Adjunto encontrará su factura ${numeroFactura} por un total de $${fmtMoney(factura.total)}.\n\n` +
       `Si tiene alguna consulta, no dude en contactarnos.\n\n` +
-      `Gracias por preferirnos!\n\nPROAUTO Taller SV\nTel: 6866-0952 / 2406-8129`;
+      `¡Gracias por preferirnos!\n\nPROAUTO Taller SV\nTel: 6866-0952 / 2406-8129`;
 
     const boundary = 'proauto_pdf_' + Math.random().toString(36).substring(2);
     const altBoundary = 'proauto_alt_' + Math.random().toString(36).substring(2);

@@ -51,7 +51,7 @@ export async function construirCotizacionPdf(
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(24);
-  doc.text("COTIZACION", pageW - margin, 18, { align: "right" });
+  doc.text("COTIZACIÓN", pageW - margin, 18, { align: "right" });
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
   doc.text(`N° ${texto(numero)}`, pageW - margin, 26, { align: "right" });
@@ -63,7 +63,7 @@ export async function construirCotizacionPdf(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8);
   doc.text("COTIZADO A", margin, y);
-  if (vehiculo) doc.text("VEHICULO", pageW / 2 + 5, y);
+  if (vehiculo) doc.text("VEHÍCULO", pageW / 2 + 5, y);
 
   y += 5;
   doc.setTextColor(DARK);
@@ -81,7 +81,7 @@ export async function construirCotizacionPdf(
   if (cliente?.telefono) doc.text(`Tel: ${texto(cliente.telefono)}`, margin, y);
   if (vehiculo) {
     doc.text(`Placa: ${texto(vehiculo.placa || "—")}`, pageW / 2 + 5, y);
-    if (vehiculo.anio) doc.text(`Ano: ${vehiculo.anio}`, pageW / 2 + 5, y + 4);
+    if (vehiculo.anio) doc.text(`Año: ${vehiculo.anio}`, pageW / 2 + 5, y + 4);
   }
 
   // ---- Vigencia y versión ----
@@ -119,7 +119,7 @@ export async function construirCotizacionPdf(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8);
   doc.text("CANT.", margin + 2, y + 5);
-  doc.text("DESCRIPCION", margin + colCant + 2, y + 5);
+  doc.text("DESCRIPCIÓN", margin + colCant + 2, y + 5);
   doc.text("P. UNIT.", margin + contentW - 2, y + 5, { align: "right" });
 
   y += 7;
@@ -202,7 +202,7 @@ export async function construirCotizacionPdf(
   doc.setFont("helvetica", "bold");
   doc.setTextColor(RED);
   doc.setFontSize(9);
-  doc.text("Gracias por preferirnos!", pageW / 2, footerY + 15, { align: "center" });
+  doc.text("¡Gracias por preferirnos!", pageW / 2, footerY + 15, { align: "center" });
 
   return abToBase64(doc.output('arraybuffer'));
 }

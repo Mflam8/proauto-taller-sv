@@ -109,7 +109,7 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
             {numeroCotizacion(cotizacion)}
           </h2>
           <p className="text-gray-600">
-            Creada: {new Date(cotizacion.created_date).toLocaleDateString()}
+            Creada: {new Date(cotizacion.created_date).toLocaleDateString("es-SV", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/El_Salvador" })}
             {Number(cotizacion.version) > 1 ? ` · Versión ${cotizacion.version}` : ""}
           </p>
         </div>
@@ -274,7 +274,7 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
                 <span className="font-semibold text-gray-900">Aprobación</span>
               </div>
               <p className="text-gray-600">
-                {new Date(cotizacion.fecha_aprobacion).toLocaleDateString()}
+                {new Date(cotizacion.fecha_aprobacion).toLocaleDateString("es-SV", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/El_Salvador" })}
               </p>
               <p className="text-sm text-gray-600 mt-1">
                 Método: {cotizacion.metodo_aprobacion}
