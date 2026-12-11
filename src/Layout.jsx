@@ -26,8 +26,7 @@ import {
   ShieldCheck,
   Clock,
   Wallet,
-  MessageSquare,
-  FlaskConical
+  MessageSquare
 } from "lucide-react";
 import {
   esDueno, puedeVerPagina, paginaInicio, nombrePerfil, rolEfectivo,
@@ -150,12 +149,6 @@ const navigationItems = [
     url: "/MensajesWeb",
     icon: MessageSquare,
     roles: ["admin"],
-  },
-  {
-    title: "Modo de Prueba",
-    url: "/ModoPrueba",
-    icon: FlaskConical,
-    soloDueno: true,
   },
   {
     title: "Control Interno",
