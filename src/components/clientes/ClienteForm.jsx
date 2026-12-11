@@ -42,7 +42,10 @@ export default function ClienteForm({ cliente, onClose, onSaved }) {
     if (cliente?.id) {
       updateMutation.mutate({ id: cliente.id, data: formData });
     } else {
-      createMutation.mutate(formData);
+      const data = { ...formData };
+      if (!data.email?.trim()) delete data.email;
+      else data.email = data.email.trim();
+      createMutation.mutate(data);
     }
   };
 
