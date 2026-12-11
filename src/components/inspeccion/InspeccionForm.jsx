@@ -48,7 +48,7 @@ const SiNoSelect = ({ label, value, onChange }) => (
   </div>
 );
 
-export default function InspeccionForm({ expediente, vehiculo, cliente, empleados, onSave, inspeccionExistente, fotosIniciales, mostrarFotos = true, onBack }) {
+export default function InspeccionForm({ expediente, vehiculo, cliente, empleados, onSave, inspeccionExistente, fotosIniciales, mostrarFotos = true, onBack, soloTecnico = false }) {
   const [form, setForm] = useState(inspeccionExistente || {
     realizada_por: "",
     kilometraje: vehiculo?.kilometraje_actual || "",
@@ -287,11 +287,13 @@ export default function InspeccionForm({ expediente, vehiculo, cliente, empleado
         <Textarea value={form.observaciones} onChange={e => set("observaciones", e.target.value)} rows={3} />
       </div>
 
-      <div className="bg-white border rounded-xl p-4 space-y-3">
-        <h3 className="font-semibold text-gray-800">Confirmación de ingreso</h3>
-        <div><Label>Nombre del cliente o representante</Label><Input value={form.firma_ingreso?.nombre_firma || ""} onChange={e => set("firma_ingreso", { ...(form.firma_ingreso || {}), nombre_firma: e.target.value, metodo: "Digital" })} /></div>
-        <div><Label>Firma del cliente</Label><SignaturePad value={form.firma_ingreso?.firma_data_url || ""} onChange={firma_data_url => set("firma_ingreso", { ...(form.firma_ingreso || {}), firma_data_url, metodo: "Digital" })} /></div>
-      </div>
+      {!soloTecnico && (
+        <div className="bg-white border rounded-xl p-4 space-y-3">
+          <h3 className="font-semibold text-gray-800">Confirmación de ingreso</h3>
+          <div><Label>Nombre del cliente o representante</Label><Input value={form.firma_ingreso?.nombre_firma || ""} onChange={e => set("firma_ingreso", { ...(form.firma_ingreso || {}), nombre_firma: e.target.value, metodo: "Digital" })} /></div>
+          <div><Label>Firma del cliente</Label><SignaturePad value={form.firma_ingreso?.firma_data_url || ""} onChange={firma_data_url => set("firma_ingreso", { ...(form.firma_ingreso || {}), firma_data_url, metodo: "Digital" })} /></div>
+        </div>
+      )}
 
       <div className={`grid gap-2 ${onBack ? "sm:grid-cols-2" : ""}`}>
         {onBack && <Button variant="outline" className="h-11" onClick={onBack} disabled={saving || uploading}>Volver a fotos (1/2)</Button>}

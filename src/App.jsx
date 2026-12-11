@@ -22,6 +22,7 @@ import OperacionDiaria from './pages/OperacionDiaria';
 import ControlFacturas from './pages/ControlFacturas';
 import Gastos from './pages/Gastos';
 import MiTaller from './pages/MiTaller';
+import MisTrabajos from './pages/MisTrabajos';
 import MensajesWeb from './pages/MensajesWeb';
 
 const { Pages, Layout, mainPage } = pagesConfig;
@@ -87,6 +88,7 @@ const AuthenticatedApp = () => {
       <Route path="/Gastos" element={<LayoutWrapper currentPageName="Gastos"><Gastos /></LayoutWrapper>} />
       <Route path="/MensajesWeb" element={<LayoutWrapper currentPageName="MensajesWeb"><MensajesWeb /></LayoutWrapper>} />
       <Route path="/MiTaller" element={<LayoutWrapper currentPageName="MiTaller"><MiTaller /></LayoutWrapper>} />
+      <Route path="/MisTrabajos" element={<LayoutWrapper currentPageName="MisTrabajos"><MisTrabajos /></LayoutWrapper>} />
       <Route path="/OperacionDiaria" element={<LayoutWrapper currentPageName="OperacionDiaria"><OperacionDiaria /></LayoutWrapper>} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>

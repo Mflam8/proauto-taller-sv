@@ -41,7 +41,8 @@ export default function Expedientes() {
   const [showForm, setShowForm] = useState(false);
 
   const { data: user } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
-  const filtroActual = filtroEstado || (esTecnico(user) ? "Recibido" : "Todos");
+  const vistaTecnico = esTecnico(user);
+  const filtroActual = filtroEstado || (vistaTecnico ? "Recibido" : "Todos");
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -63,6 +64,7 @@ export default function Expedientes() {
       base44.entities.Vehiculo.filter({}, { limit: 2000 }).then(p => p.items)
     ),
   });
+
 
   const clienteMap = Object.fromEntries(clientes.map(c => [c.id, c]));
   const vehiculoMap = Object.fromEntries(vehiculos.map(v => [v.id, v]));
@@ -91,9 +93,11 @@ export default function Expedientes() {
           <h1 className="text-2xl font-bold text-gray-900">Expedientes</h1>
           <p className="text-gray-500 text-sm">{activos} activos · {listos} listos para entrega</p>
         </div>
-        <Button onClick={() => setShowForm(true)} className="min-h-11 w-full gap-2 bg-[#E31E24] hover:bg-[#B71C1C] sm:w-auto">
-          <Plus className="w-4 h-4" /> Nuevo Expediente
-        </Button>
+        {!vistaTecnico && (
+          <Button onClick={() => setShowForm(true)} className="min-h-11 w-full gap-2 bg-[#E31E24] hover:bg-[#B71C1C] sm:w-auto">
+            <Plus className="w-4 h-4" /> Nuevo Expediente
+          </Button>
+        )}
       </div>
 
       {/* Alertas */}

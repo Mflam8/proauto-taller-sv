@@ -10,7 +10,7 @@ const InfoRow = ({ label, value }) => value ? (
   </div>
 ) : null;
 
-export default function ResumenExpediente({ expediente, cliente, vehiculo }) {
+export default function ResumenExpediente({ expediente, cliente, vehiculo, showFinanzas = true }) {
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       <div className="rounded-2xl border bg-white p-4">
@@ -44,23 +44,25 @@ export default function ResumenExpediente({ expediente, cliente, vehiculo }) {
         <InfoRow label="Promesa entrega" value={expediente.fecha_promesa_entrega ? format(new Date(expediente.fecha_promesa_entrega), "dd MMM yyyy HH:mm", { locale: es }) : "No definida"} />
       </div>
 
-      <div className="rounded-2xl border bg-white p-4">
-        <div className="mb-3 flex items-center gap-2"><DollarSign className="h-4 w-4 text-[#E31E24]" /><h3 className="font-semibold">Estado financiero</h3></div>
-        <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-lg bg-gray-50 p-2 text-center">
-            <p className="text-[11px] text-gray-500">Total</p>
-            <p className="break-words text-sm font-bold">${(expediente.total_cobrado || 0).toFixed(2)}</p>
-          </div>
-          <div className="rounded-lg bg-green-50 p-2 text-center">
-            <p className="text-[11px] text-gray-500">Pagado</p>
-            <p className="break-words text-sm font-bold text-green-700">${(expediente.total_pagado || 0).toFixed(2)}</p>
-          </div>
-          <div className="rounded-lg bg-red-50 p-2 text-center">
-            <p className="text-[11px] text-gray-500">Pendiente</p>
-            <p className="break-words text-sm font-bold text-red-700">${(expediente.saldo_pendiente || 0).toFixed(2)}</p>
+      {showFinanzas && (
+        <div className="rounded-2xl border bg-white p-4">
+          <div className="mb-3 flex items-center gap-2"><DollarSign className="h-4 w-4 text-[#E31E24]" /><h3 className="font-semibold">Estado financiero</h3></div>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-lg bg-gray-50 p-2 text-center">
+              <p className="text-[11px] text-gray-500">Total</p>
+              <p className="break-words text-sm font-bold">${(expediente.total_cobrado || 0).toFixed(2)}</p>
+            </div>
+            <div className="rounded-lg bg-green-50 p-2 text-center">
+              <p className="text-[11px] text-gray-500">Pagado</p>
+              <p className="break-words text-sm font-bold text-green-700">${(expediente.total_pagado || 0).toFixed(2)}</p>
+            </div>
+            <div className="rounded-lg bg-red-50 p-2 text-center">
+              <p className="text-[11px] text-gray-500">Pendiente</p>
+              <p className="break-words text-sm font-bold text-red-700">${(expediente.saldo_pendiente || 0).toFixed(2)}</p>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

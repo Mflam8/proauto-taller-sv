@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Plus, Trash2, CheckCircle, Clock, Wrench, ShieldCheck, Camera, Loader2, Receipt } from "lucide-react";
 import GastoForm from "@/components/gastos/GastoForm";
 import FotoRecepcion from "@/components/inspeccion/FotoRecepcion";
-import { puedeDefinirCostos } from "@/lib/permissions";
+import { puedeDefinirCostos, esTecnico } from "@/lib/permissions";
 
 const TIPOS = ["Mano de Obra", "Mano de Obra Pintura", "Repuesto", "Insumo", "Diagnóstico", "Otro"];
 const lineasGastoRepuesto = (g) => Array.isArray(g?.detalles_repuestos) && g.detalles_repuestos.length
@@ -57,6 +57,7 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
 
   const { data: usuario } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
   const esSupervisor = puedeDefinirCostos(usuario);
+  const vistaTecnico = esTecnico(usuario);
   const puedeVerGastos = usuario?.role === "admin";
   const { data: gastosRepuestos = [], refetch: refetchGastos } = useQuery({
     queryKey: ["gastos-repuestos-expediente", expediente.id],
@@ -282,7 +283,10 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="font-semibold text-gray-800">Trabajos y Servicios</h3>
-          <p className="text-xs text-gray-500">{trabajos.length} ítem(s) · Total: <span className="font-semibold text-gray-800">${total.toFixed(2)}</span></p>
+          <p className="text-xs text-gray-500">
+            {trabajos.length} ítem(s)
+            {!vistaTecnico && <> · Total: <span className="font-semibold text-gray-800">${total.toFixed(2)}</span></>}
+          </p>
         </div>
         {esSupervisor && (
           <Button size="sm" onClick={() => setShowForm(!showForm)} className="bg-[#E31E24] hover:bg-[#B71C1C] gap-1 text-xs">
@@ -377,7 +381,9 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
                 <Badge className="text-xs bg-gray-200 text-gray-700">{t.tipo}</Badge>
               </div>
               {t.tecnico_nombre && <p className="text-xs text-gray-500 mt-0.5">Técnico: {t.tecnico_nombre}</p>}
-              <p className="text-xs text-gray-500">{t.cantidad} × ${(t.precio_unitario || 0).toFixed(2)} = <span className="font-semibold text-gray-800">${(t.subtotal || 0).toFixed(2)}</span></p>
+              {!vistaTecnico && (
+                <p className="text-xs text-gray-500">{t.cantidad} × ${(t.precio_unitario || 0).toFixed(2)} = <span className="font-semibold text-gray-800">${(t.subtotal || 0).toFixed(2)}</span></p>
+              )}
               {t.tipo === "Repuesto" && puedeVerGastos && (() => {
                 const compra = gastoParaTrabajo(gastosRepuestos, t.id);
                 if (!compra) return null;
@@ -411,7 +417,11 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
                   <ShieldCheck className="w-3 h-3" /> Revisar
                 </Button>
               )}
-              <Select value={t.estado} onValueChange={v => handleEstado(t, v)}>
+              <Select
+                value={t.estado}
+                onValueChange={v => handleEstado(t, v)}
+                disabled={vistaTecnico && t.tecnico_id !== usuario?.empleado_id}
+              >
                 <SelectTrigger className="h-10 w-full text-xs sm:h-7 sm:w-32">
                   <SelectValue />
                 </SelectTrigger>
@@ -431,7 +441,7 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
         ))}
       </div>
 
-      {trabajos.length > 0 && (
+      {!vistaTecnico && trabajos.length > 0 && (
         <div className="mt-4 bg-gray-900 text-white rounded-xl p-4 flex justify-between items-center">
           <span className="text-sm font-medium">Total trabajos</span>
           <span className="text-xl font-bold">${total.toFixed(2)}</span>

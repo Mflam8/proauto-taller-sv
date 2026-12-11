@@ -24,6 +24,7 @@ import CierreTab from "@/components/cierre/CierreTab";
 import ProgressTracker from "@/components/expedientes/ProgressTracker";
 import GenerarFacturaForm from "@/components/facturacion/GenerarFacturaForm";
 import RecepcionTab from "@/components/autorizacion/RecepcionTab";
+import { esTecnico } from "@/lib/permissions";
 import ResumenExpediente from "@/components/expedientes/ResumenExpediente";
 
 const TABS = [
@@ -36,6 +37,9 @@ const TABS = [
   { id: "caja", label: "Caja", icon: DollarSign },
   { id: "cierre", label: "Cierre", icon: TruckIcon },
 ];
+
+// El técnico solo trabaja el vehículo: facturación, caja y cierre son de administración.
+const TABS_TECNICO = ["resumen", "inspeccion", "diagnostico", "trabajos", "materiales"];
 
 const ESTADOS = [
   "Recibido", "En Diagnóstico", "Esperando Aprobación", "Aprobado",
@@ -68,6 +72,9 @@ export default function ExpedienteVista() {
   const [showFacturaForm, setShowFacturaForm] = useState(false);
   const contenidoRef = useRef(null);
 
+  const { data: usuario } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
+  const vistaTecnico = esTecnico(usuario);
+
   const { data: expediente, isLoading } = useQuery({
     queryKey: ["expediente", id],
     queryFn: () => base44.entities.Expediente.filter({ id }),
@@ -92,8 +99,6 @@ export default function ExpedienteVista() {
     queryKey: ["empleados"],
     queryFn: () => base44.entities.Empleado.list(),
   });
-
-  const { data: usuario } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
 
   const { data: inspecciones = [], refetch: refetchInsp, isLoading: isLoadingInsp } = useQuery({
     queryKey: ["inspecciones", id],
@@ -159,7 +164,7 @@ export default function ExpedienteVista() {
     ? "Solo Gerencia puede autorizar una excepción para servicios sin vehículo"
     : undefined;
 
-  const tabsVisibles = TABS.filter(t => t.id !== "inspeccion" || expediente.vehiculo_id);
+  const tabsVisibles = TABS.filter(t => (!vistaTecnico || TABS_TECNICO.includes(t.id)) && (t.id !== "inspeccion" || expediente.vehiculo_id));
   const pistaTab = (tabId) => {
     const etapa = etapaPorId[tabId];
     if (!etapa) return null;
@@ -199,13 +204,15 @@ export default function ExpedienteVista() {
             </div>
             <p className="truncate text-xs text-gray-500 sm:text-sm">{expediente.motivo_visita}</p>
           </div>
-          <div className="hidden shrink-0 sm:block">
-            {!expediente.factura_generada ? botonFactura : (
-              <Badge className="border border-green-200 bg-green-100 text-green-800">
-                <Receipt className="mr-1 h-3 w-3" /> Facturado
-              </Badge>
-            )}
-          </div>
+          {!vistaTecnico && (
+            <div className="hidden shrink-0 sm:block">
+              {!expediente.factura_generada ? botonFactura : (
+                <Badge className="border border-green-200 bg-green-100 text-green-800">
+                  <Receipt className="mr-1 h-3 w-3" /> Facturado
+                </Badge>
+              )}
+            </div>
+          )}
         </div>
       </header>
 
@@ -267,18 +274,20 @@ export default function ExpedienteVista() {
         </nav>
 
         {/* Estado del expediente */}
-        <div className="mb-4 flex items-center gap-3 rounded-2xl border bg-white p-3">
-          <span className="shrink-0 text-sm font-medium text-gray-700">Estado</span>
-          <Select value={expediente.estado_interno} onValueChange={updateEstado}>
-            <SelectTrigger className="h-11 flex-1"><SelectValue /></SelectTrigger>
-            <SelectContent>{ESTADOS.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}</SelectContent>
-          </Select>
-        </div>
+        {!vistaTecnico && (
+          <div className="mb-4 flex items-center gap-3 rounded-2xl border bg-white p-3">
+            <span className="shrink-0 text-sm font-medium text-gray-700">Estado</span>
+            <Select value={expediente.estado_interno} onValueChange={updateEstado}>
+              <SelectTrigger className="h-11 flex-1"><SelectValue /></SelectTrigger>
+              <SelectContent>{ESTADOS.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+        )}
 
         <div ref={contenidoRef} className="scroll-mt-24">
           {/* TAB: Resumen */}
           {tab === "resumen" && (
-            <ResumenExpediente expediente={expediente} cliente={cliente} vehiculo={vehiculo} />
+            <ResumenExpediente expediente={expediente} cliente={cliente} vehiculo={vehiculo} showFinanzas={!vistaTecnico} />
           )}
 
           {/* TAB: Recepción / Inspección */}
@@ -345,6 +354,7 @@ export default function ExpedienteVista() {
                       empleados={empleados}
                       inspeccionExistente={inspeccion}
                       fotosIniciales={fotosPasoRecepcion ?? inspeccion?.fotos ?? []}
+                      soloTecnico={vistaTecnico}
                       mostrarFotos={false}
                       onBack={() => setPasoRecepcion(1)}
                       onSave={(completa) => {
@@ -441,28 +451,30 @@ export default function ExpedienteVista() {
       </main>
 
       {/* Acciones fijas en el teléfono */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 p-3 backdrop-blur sm:hidden">
-        <div className="mx-auto flex max-w-5xl gap-2">
-          {vehiculo && (
-            <Button variant="outline" className="h-12 flex-1 gap-2" onClick={() => abrirSeccion("inspeccion")}>
-              <Camera className="h-4 w-4" /> Fotos {Math.min(fotosRecepcionCount, ANGULOS_FOTO.length)}/4
-            </Button>
-          )}
-          {!expediente.factura_generada ? (
-            <Button className="h-12 flex-[1.4] gap-2 bg-gradient-to-r from-[#E31E24] to-[#B71C1C] text-white"
-              disabled={facturaBloqueada} title={motivoBloqueo} onClick={() => setShowFacturaForm(true)}>
-              <Receipt className="h-4 w-4" /> Facturar
-            </Button>
-          ) : (
-            <div className="flex h-12 flex-1 items-center justify-center gap-2 rounded-md border border-green-200 bg-green-50 text-sm font-semibold text-green-800">
-              <Receipt className="h-4 w-4" /> Facturado
-            </div>
-          )}
+      {(vehiculo || !vistaTecnico) && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 p-3 backdrop-blur sm:hidden">
+          <div className="mx-auto flex max-w-5xl gap-2">
+            {vehiculo && (
+              <Button variant="outline" className="h-12 flex-1 gap-2" onClick={() => abrirSeccion("inspeccion")}>
+                <Camera className="h-4 w-4" /> Fotos {Math.min(fotosRecepcionCount, ANGULOS_FOTO.length)}/4
+              </Button>
+            )}
+            {!vistaTecnico && (!expediente.factura_generada ? (
+              <Button className="h-12 flex-[1.4] gap-2 bg-gradient-to-r from-[#E31E24] to-[#B71C1C] text-white"
+                disabled={facturaBloqueada} title={motivoBloqueo} onClick={() => setShowFacturaForm(true)}>
+                <Receipt className="h-4 w-4" /> Facturar
+              </Button>
+            ) : (
+              <div className="flex h-12 flex-1 items-center justify-center gap-2 rounded-md border border-green-200 bg-green-50 text-sm font-semibold text-green-800">
+                <Receipt className="h-4 w-4" /> Facturado
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Dialog Generar Factura */}
-      <Dialog open={showFacturaForm} onOpenChange={setShowFacturaForm}>
+      {!vistaTecnico && <Dialog open={showFacturaForm} onOpenChange={setShowFacturaForm}>
         <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 pr-6 text-left text-lg font-bold">
@@ -481,7 +493,7 @@ export default function ExpedienteVista() {
             onClose={() => setShowFacturaForm(false)}
           />
         </DialogContent>
-      </Dialog>
+      </Dialog>}
     </div>
   );
 }
