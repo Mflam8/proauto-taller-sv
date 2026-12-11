@@ -314,7 +314,6 @@ export default function Layout({ children, currentPageName }) {
                 <p className="truncate text-sm font-bold text-gray-900">PROAUTO Taller SV</p>
                 <p className="truncate text-[11px] font-medium text-[#E31E24]">{nombrePerfil(usuarioVista)}</p>
               </div>
-              <EstadoConexion compacto />
               {puedeVerPagina(usuarioVista, "Expedientes") && (
                 <Link
                   to="/Expedientes"
@@ -323,6 +322,9 @@ export default function Layout({ children, currentPageName }) {
                   <FolderOpen className="h-4 w-4" /> Expedientes
                 </Link>
               )}
+            </div>
+            <div className="mt-1.5 empty:hidden">
+              <EstadoConexion compacto />
             </div>
           </header>
 

@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { User, Car, FileText, Calendar, CheckCircle, XCircle, Mail } from "lucide-react";
 import EnviarDocumentoDialog from "@/components/correo/EnviarDocumentoDialog";
-import { payloadCotizacion } from "@/lib/documentosCorreo";
+import { payloadCotizacion, numeroCotizacion } from "@/lib/documentosCorreo";
+import { cargarConCache } from "@/lib/offline";
 
 export default function CotizacionDetalle({ cotizacion }) {
   const queryClient = useQueryClient();
@@ -15,7 +16,9 @@ export default function CotizacionDetalle({ cotizacion }) {
   const { data: cliente } = useQuery({
     queryKey: ['cliente', cotizacion.cliente_id],
     queryFn: async () => {
-      const clientes = await base44.entities.Cliente.list();
+      const clientes = await cargarConCache('clientes', () =>
+        base44.entities.Cliente.filter({}, { limit: 2000, sort: 'nombre_completo' }).then(p => p.items)
+      );
       return clientes.find(c => c.id === cotizacion.cliente_id);
     },
   });
@@ -23,7 +26,9 @@ export default function CotizacionDetalle({ cotizacion }) {
   const { data: vehiculo } = useQuery({
     queryKey: ['vehiculo', cotizacion.vehiculo_id],
     queryFn: async () => {
-      const vehiculos = await base44.entities.Vehiculo.list();
+      const vehiculos = await cargarConCache('vehiculos', () =>
+        base44.entities.Vehiculo.filter({}, { limit: 2000 }).then(p => p.items)
+      );
       return vehiculos.find(v => v.id === cotizacion.vehiculo_id);
     },
   });
@@ -76,7 +81,7 @@ export default function CotizacionDetalle({ cotizacion }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
-            COT-{cotizacion.numero_cotizacion}
+            {numeroCotizacion(cotizacion)}
           </h2>
           <p className="text-gray-600">
             Creada: {new Date(cotizacion.created_date).toLocaleDateString()}
@@ -274,7 +279,7 @@ export default function CotizacionDetalle({ cotizacion }) {
         open={showEnviar}
         onClose={() => setShowEnviar(false)}
         tipo="Cotización"
-        numero={`COT-${cotizacion.numero_cotizacion}`}
+        numero={numeroCotizacion(cotizacion)}
         funcion="enviarCotizacionPDF"
         cliente={cliente}
         construirPayload={(correo) => payloadCotizacion(cotizacion, cliente, vehiculo, correo)}

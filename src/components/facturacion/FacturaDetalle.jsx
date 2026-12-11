@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import ReciboPrint from "@/components/facturacion/ReciboPrint";
 import EnviarDocumentoDialog from "@/components/correo/EnviarDocumentoDialog";
 import { payloadFactura } from "@/lib/documentosCorreo";
+import { cargarConCache } from "@/lib/offline";
 import { useToast } from "@/components/ui/use-toast";
 import { puedeImprimirFactura } from "@/lib/permissions";
 
@@ -58,13 +59,17 @@ export default function FacturaDetalle({ factura }) {
   };
   const { data: cliente } = useQuery({
     queryKey: ['cliente', factura.cliente_id],
-    queryFn: () => base44.entities.Cliente.list().then(clientes => clientes.find(c => c.id === factura.cliente_id)),
+    queryFn: () => cargarConCache('clientes', () =>
+      base44.entities.Cliente.filter({}, { limit: 2000, sort: 'nombre_completo' }).then(p => p.items)
+    ).then(clientes => clientes.find(c => c.id === factura.cliente_id)),
     enabled: !!factura.cliente_id,
   });
 
   const { data: vehiculo } = useQuery({
     queryKey: ['vehiculo', factura.vehiculo_id],
-    queryFn: () => base44.entities.Vehiculo.list().then(vehiculos => vehiculos.find(v => v.id === factura.vehiculo_id)),
+    queryFn: () => cargarConCache('vehiculos', () =>
+      base44.entities.Vehiculo.filter({}, { limit: 2000 }).then(p => p.items)
+    ).then(vehiculos => vehiculos.find(v => v.id === factura.vehiculo_id)),
     enabled: !!factura.vehiculo_id,
   });
 
@@ -148,16 +153,14 @@ export default function FacturaDetalle({ factura }) {
                   Imprimir Recibo
                 </Button>
               )}
-              {puedeImprimir && (
-                <Button
-                  onClick={() => setShowEnviar(true)}
-                  className="bg-white text-blue-600 hover:bg-blue-50 gap-2"
-                  size="sm"
-                >
-                  <Mail className="w-4 h-4" />
-                  Enviar Correo
-                </Button>
-              )}
+              <Button
+                onClick={() => setShowEnviar(true)}
+                className="bg-white text-blue-600 hover:bg-blue-50 gap-2"
+                size="sm"
+              >
+                <Mail className="w-4 h-4" />
+                Enviar Correo
+              </Button>
               <div className="flex items-center gap-3">
                 {puedeImprimir && factura.estado_pago !== 'Pagada' && factura.estado_pago !== 'Cerrada' && (
                   <Button

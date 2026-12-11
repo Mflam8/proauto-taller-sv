@@ -12,7 +12,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import CotizacionForm from "../components/cotizaciones/CotizacionForm.jsx";
 import CotizacionDetalle from "../components/cotizaciones/CotizacionDetalle.jsx";
 import EnviarDocumentoDialog from "@/components/correo/EnviarDocumentoDialog";
-import { payloadCotizacion } from "@/lib/documentosCorreo";
+import { payloadCotizacion, numeroCotizacion } from "@/lib/documentosCorreo";
 import { cargarConCache, cotizacionesPendientes } from "@/lib/offline";
 import { useCola } from "@/hooks/useOffline";
 
@@ -151,7 +151,7 @@ export default function Cotizaciones() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-600">Total</p>
-                  <p className="text-3xl font-bold text-gray-900">{estadisticas.total}</p>
+                  <p className="text-xl md:text-3xl font-bold text-gray-900 break-words">{estadisticas.total}</p>
                 </div>
                 <FileText className="w-10 h-10 text-blue-500" />
               </div>
@@ -163,7 +163,7 @@ export default function Cotizaciones() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-600">Pendientes</p>
-                  <p className="text-3xl font-bold text-gray-900">{estadisticas.pendientes}</p>
+                  <p className="text-xl md:text-3xl font-bold text-gray-900 break-words">{estadisticas.pendientes}</p>
                 </div>
                 <Clock className="w-10 h-10 text-yellow-500" />
               </div>
@@ -175,7 +175,7 @@ export default function Cotizaciones() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-600">Aprobadas</p>
-                  <p className="text-3xl font-bold text-gray-900">{estadisticas.aprobadas}</p>
+                  <p className="text-xl md:text-3xl font-bold text-gray-900 break-words">{estadisticas.aprobadas}</p>
                 </div>
                 <CheckCircle className="w-10 h-10 text-green-500" />
               </div>
@@ -187,7 +187,7 @@ export default function Cotizaciones() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-600">Monto Total</p>
-                  <p className="text-2xl font-bold text-gray-900">${estadisticas.montoTotal.toFixed(2)}</p>
+                  <p className="text-lg md:text-2xl font-bold text-gray-900 break-words">${estadisticas.montoTotal.toFixed(2)}</p>
                 </div>
                 <FileText className="w-10 h-10 text-[#E31E24]" />
               </div>
@@ -262,7 +262,7 @@ export default function Cotizaciones() {
                         <div className="flex items-start justify-between mb-4">
                           <div>
                             <h3 className="font-bold text-lg text-gray-900">
-                              COT-{cotizacion.numero_cotizacion || cotizacion.id.slice(0, 8)}
+                              {numeroCotizacion(cotizacion)}
                             </h3>
                             <p className="text-sm text-gray-600">
                               {new Date(cotizacion.created_date).toLocaleDateString()}
@@ -404,7 +404,7 @@ export default function Cotizaciones() {
         open={!!cotizacionParaCorreo}
         onClose={() => setCotizacionParaCorreo(null)}
         tipo="Cotización"
-        numero={cotizacionParaCorreo ? `COT-${cotizacionParaCorreo.numero_cotizacion}` : ""}
+        numero={cotizacionParaCorreo ? numeroCotizacion(cotizacionParaCorreo) : ""}
         funcion="enviarCotizacionPDF"
         cliente={clientes.find(c => c.id === cotizacionParaCorreo?.cliente_id)}
         construirPayload={(correo) => payloadCotizacion(

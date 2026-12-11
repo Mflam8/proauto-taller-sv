@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   estaEnLinea,
   leerCola,
@@ -43,13 +44,28 @@ export function useCola() {
 export function useSincronizacionAutomatica() {
   const enLinea = useConexion();
   const cola = useCola();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!enLinea) return;
-    sincronizarCola();
+    let activo = true;
+
+    const correr = async () => {
+      const resultado = await sincronizarCola();
+      // Al subir registros pendientes, se refrescan las listas para verlos ya guardados.
+      if (activo && resultado.procesados > 0) {
+        queryClient.invalidateQueries();
+        window.dispatchEvent(new CustomEvent("proauto-sync-resultado", { detail: resultado }));
+      }
+    };
+
+    correr();
     const temporizador = setInterval(() => {
-      if (leerCola().length) sincronizarCola();
+      if (leerCola().length) correr();
     }, 45000);
-    return () => clearInterval(temporizador);
-  }, [enLinea, cola.length]);
+    return () => {
+      activo = false;
+      clearInterval(temporizador);
+    };
+  }, [enLinea, cola.length, queryClient]);
 }

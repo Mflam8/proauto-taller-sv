@@ -22,9 +22,11 @@ const filtrarPorNombre = (valor, busqueda) =>
 export default function ClienteCombobox({ clientes, value, onChange, placeholder = "Buscar cliente..." }) {
   const [open, setOpen] = useState(false);
 
-  const clientesOrdenados = [...(clientes || [])].sort((a, b) =>
-    (a.nombre_completo || "").localeCompare(b.nombre_completo || "", "es", { sensitivity: "base" })
-  );
+  const clientesOrdenados = [...(clientes || [])]
+    .filter((c) => (c.nombre_completo || "").trim())
+    .sort((a, b) =>
+      (a.nombre_completo || "").localeCompare(b.nombre_completo || "", "es", { sensitivity: "base" })
+    );
 
   const seleccionado = clientesOrdenados.find((c) => c.id === value);
 

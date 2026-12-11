@@ -1,6 +1,13 @@
 // Arma los datos que viajan al servidor para enviar una cotización o una factura por correo.
 // Se usa igual desde la lista y desde el detalle, para que el correo salga idéntico.
 
+// Número visible de la cotización, sin duplicar el prefijo COT-.
+export function numeroCotizacion(cotizacion) {
+  const base = String(cotizacion?.numero_cotizacion || cotizacion?.id?.slice(0, 8) || "").trim();
+  if (!base) return "COT";
+  return base.toUpperCase().startsWith("COT-") ? base : `COT-${base}`;
+}
+
 const datosCliente = (cliente) =>
   cliente
     ? {

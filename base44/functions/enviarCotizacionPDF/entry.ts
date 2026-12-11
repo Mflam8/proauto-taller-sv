@@ -25,7 +25,8 @@ export default async function (req) {
     const destinatario = normalizarCorreo(to);
     if (!destinatario) return Response.json({ error: 'Correo de destinatario inválido' }, { status: 400 });
 
-    const numero = cotizacion.numero_cotizacion || cotizacion.id?.slice(0, 8) || "N/A";
+    const numeroBase = String(cotizacion.numero_cotizacion || cotizacion.id?.slice(0, 8) || "N/A");
+    const numero = numeroBase.toUpperCase().startsWith("COT-") ? numeroBase : `COT-${numeroBase}`;
 
     const logoDataUrl = await cargarLogoDataUrl();
 
