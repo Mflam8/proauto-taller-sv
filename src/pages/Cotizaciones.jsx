@@ -32,16 +32,16 @@ export default function Cotizaciones() {
   });
 
   const { data: clientes = [] } = useQuery({
-    queryKey: ['clientes'],
-    queryFn: () => cargarConCache('clientes', () =>
+    queryKey: ['clientes', 'cotizacion'],
+    queryFn: () => cargarConCache('clientes-cotizacion', () =>
       base44.entities.Cliente.filter({}, { limit: 2000, sort: 'nombre_completo' }).then(p => p.items)
     ),
     initialData: [],
   });
 
   const { data: vehiculos = [] } = useQuery({
-    queryKey: ['vehiculos'],
-    queryFn: () => cargarConCache('vehiculos', () =>
+    queryKey: ['vehiculos', 'cotizacion'],
+    queryFn: () => cargarConCache('vehiculos-cotizacion', () =>
       base44.entities.Vehiculo.filter({}, { limit: 2000 }).then(p => p.items)
     ),
     initialData: [],

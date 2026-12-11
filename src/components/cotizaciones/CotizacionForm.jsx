@@ -7,16 +7,21 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
-import { Save, X, Trash2, Loader2 } from "lucide-react";
+import { Save, X, Trash2, Loader2, UserPlus, Plus } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import ClienteCombobox from "@/components/clientes/ClienteCombobox";
-import { cargarConCache, estaEnLinea, encolar, esErrorDeRed } from "@/lib/offline";
+import ClienteForm from "@/components/clientes/ClienteForm";
+import VehiculoForm from "@/components/vehiculos/VehiculoForm";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { cargarConCache, estaEnLinea, encolar, esErrorDeRed, guardarCache } from "@/lib/offline";
 
 export default function CotizacionForm({ cotizacion, onClose }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [guardando, setGuardando] = useState(false);
 
+  const [mostrarAltaCliente, setMostrarAltaCliente] = useState(false);
+  const [mostrarAltaVehiculo, setMostrarAltaVehiculo] = useState(false);
   const [formData, setFormData] = useState(cotizacion || {
     numero_cotizacion: `COT-${Date.now().toString().slice(-6)}`,
     cliente_id: "",
@@ -31,16 +36,16 @@ export default function CotizacionForm({ cotizacion, onClose }) {
   });
 
   const { data: clientes = [] } = useQuery({
-    queryKey: ['clientes'],
-    queryFn: () => cargarConCache('clientes', () =>
+    queryKey: ['clientes', 'cotizacion'],
+    queryFn: () => cargarConCache('clientes-cotizacion', () =>
       base44.entities.Cliente.filter({}, { limit: 2000, sort: 'nombre_completo' }).then(p => p.items)
     ),
     initialData: [],
   });
 
   const { data: vehiculos = [] } = useQuery({
-    queryKey: ['vehiculos'],
-    queryFn: () => cargarConCache('vehiculos', () =>
+    queryKey: ['vehiculos', 'cotizacion'],
+    queryFn: () => cargarConCache('vehiculos-cotizacion', () =>
       base44.entities.Vehiculo.filter({}, { limit: 2000 }).then(p => p.items)
     ),
     initialData: [],
@@ -98,6 +103,23 @@ export default function CotizacionForm({ cotizacion, onClose }) {
 
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleClienteCreado = (cliente) => {
+    const actualizados = [...(queryClient.getQueryData(['clientes', 'cotizacion']) || []), cliente]
+      .sort((a, b) => (a.nombre_completo || '').localeCompare(b.nombre_completo || '', 'es', { sensitivity: 'base' }));
+    queryClient.setQueryData(['clientes', 'cotizacion'], actualizados);
+    guardarCache('clientes-cotizacion', actualizados);
+    setFormData(prev => ({ ...prev, cliente_id: cliente.id, vehiculo_id: '' }));
+    setMostrarAltaCliente(false);
+  };
+
+  const handleVehiculoCreado = (vehiculo) => {
+    const actualizados = [...(queryClient.getQueryData(['vehiculos', 'cotizacion']) || []), vehiculo];
+    queryClient.setQueryData(['vehiculos', 'cotizacion'], actualizados);
+    guardarCache('vehiculos-cotizacion', actualizados);
+    setFormData(prev => ({ ...prev, vehiculo_id: vehiculo.id }));
+    setMostrarAltaVehiculo(false);
   };
 
   const validar = () => {
@@ -168,6 +190,7 @@ export default function CotizacionForm({ cotizacion, onClose }) {
   };
 
   return (
+    <>
     <form onSubmit={handleSubmit} className="space-y-5">
       {/* Información Básica */}
       <Card className="border-gray-200">
@@ -193,7 +216,12 @@ export default function CotizacionForm({ cotizacion, onClose }) {
             </div>
 
             <div className="space-y-2">
-              <Label className="text-sm font-semibold text-gray-700">Cliente *</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-sm font-semibold text-gray-700">Cliente *</Label>
+                <Button type="button" variant="outline" size="sm" onClick={() => setMostrarAltaCliente(true)} className="h-8 shrink-0 px-2 text-xs">
+                  <UserPlus className="mr-1 h-4 w-4" /> Agregar cliente
+                </Button>
+              </div>
               <ClienteCombobox
                 clientes={clientes}
                 value={formData.cliente_id}
@@ -206,7 +234,14 @@ export default function CotizacionForm({ cotizacion, onClose }) {
             </div>
 
             <div className="space-y-2">
-              <Label className="text-sm font-semibold text-gray-700">Vehículo *</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-sm font-semibold text-gray-700">Vehículo *</Label>
+                {formData.cliente_id && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setMostrarAltaVehiculo(true)} className="h-8 shrink-0 px-2 text-xs">
+                    <Plus className="mr-1 h-4 w-4" /> Agregar vehículo
+                  </Button>
+                )}
+              </div>
               <Select
                 value={formData.vehiculo_id || undefined}
                 onValueChange={(value) => handleChange('vehiculo_id', value)}
@@ -363,5 +398,18 @@ export default function CotizacionForm({ cotizacion, onClose }) {
         </Button>
       </div>
     </form>
+    <Dialog open={mostrarAltaCliente} onOpenChange={setMostrarAltaCliente}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>Agregar cliente</DialogTitle></DialogHeader>
+        <ClienteForm onClose={() => setMostrarAltaCliente(false)} onSaved={handleClienteCreado} />
+      </DialogContent>
+    </Dialog>
+    <Dialog open={mostrarAltaVehiculo} onOpenChange={setMostrarAltaVehiculo}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>Agregar vehículo</DialogTitle></DialogHeader>
+        <VehiculoForm key={formData.cliente_id} clienteId={formData.cliente_id} onClose={() => setMostrarAltaVehiculo(false)} onSaved={handleVehiculoCreado} />
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

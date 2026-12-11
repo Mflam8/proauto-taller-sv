@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Save, X } from "lucide-react";
 
-export default function ClienteForm({ cliente, onClose }) {
+export default function ClienteForm({ cliente, onClose, onSaved }) {
   const [formData, setFormData] = useState(cliente || {
     nombre_completo: "",
     telefono: "",
@@ -22,8 +22,9 @@ export default function ClienteForm({ cliente, onClose }) {
 
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.Cliente.create(data),
-    onSuccess: () => {
+    onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['clientes'] });
+      onSaved?.(created);
       onClose();
     },
   });
