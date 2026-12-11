@@ -1,0 +1,208 @@
+// Dibuja el PDF de una cotización. Se usa igual para enviarlo por correo y para descargarlo.
+import { abToBase64, fmtDate, fmtMoney, texto, cargarLogoDataUrl } from './pdfComun.ts';
+
+const RED = "#e10e1d";
+const DARK = "#1A1A1A";
+const GRAY_DARK = "#424242";
+const GRAY_MED = "#757575";
+const GRAY_LIGHT = "#E8E8E8";
+
+// Número visible de la cotización, sin duplicar el prefijo COT-.
+export function numeroVisible(cotizacion: any): string {
+  const base = String(cotizacion?.numero_cotizacion || cotizacion?.id?.slice(0, 8) || "N/A");
+  return base.toUpperCase().startsWith("COT-") ? base : `COT-${base}`;
+}
+
+// Recibe el constructor de jsPDF para no depender de la resolución de paquetes en los módulos compartidos.
+export async function construirCotizacionPdf(
+  jsPDF: any,
+  { cotizacion, cliente, vehiculo }: { cotizacion: any; cliente: any; vehiculo: any }
+): Promise<string> {
+  const numero = numeroVisible(cotizacion);
+  const logoDataUrl = await cargarLogoDataUrl();
+
+  const doc = new jsPDF({ unit: 'mm', format: 'letter' });
+  const pageW = 216;
+  const margin = 15;
+  const contentW = pageW - margin * 2;
+
+  // ---- Encabezado ----
+  doc.setFillColor(225, 14, 29);
+  doc.rect(0, 0, pageW, 38, 'F');
+
+  if (logoDataUrl) {
+    try {
+      doc.addImage(logoDataUrl, 'JPEG', margin, 6, 30, 26);
+    } catch {
+      // sin logo
+    }
+  }
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(22);
+  doc.text("PROAUTO", margin + 36, 16);
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "normal");
+  doc.text("Taller SV", margin + 36, 22);
+  doc.setFontSize(8);
+  doc.text("Mecanica General  -  Diagnostico Computarizado", margin + 36, 28);
+  doc.text("8 Av Sur Entre 27 y 29 Calle Pte, Santa Ana", margin + 36, 32);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(24);
+  doc.text("COTIZACION", pageW - margin, 18, { align: "right" });
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.text(`N° ${texto(numero)}`, pageW - margin, 26, { align: "right" });
+  doc.text(`Fecha: ${fmtDate(cotizacion.fecha)}`, pageW - margin, 32, { align: "right" });
+
+  // ---- Cliente y vehículo ----
+  let y = 48;
+  doc.setTextColor(GRAY_MED);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.text("COTIZADO A", margin, y);
+  if (vehiculo) doc.text("VEHICULO", pageW / 2 + 5, y);
+
+  y += 5;
+  doc.setTextColor(DARK);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  doc.text(texto(cliente?.nombre_completo || "N/A"), margin, y);
+  if (vehiculo) {
+    doc.text(`${texto(vehiculo.marca || "")} ${texto(vehiculo.modelo || "")}`.trim(), pageW / 2 + 5, y);
+  }
+
+  y += 5;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(GRAY_DARK);
+  if (cliente?.telefono) doc.text(`Tel: ${texto(cliente.telefono)}`, margin, y);
+  if (vehiculo) {
+    doc.text(`Placa: ${texto(vehiculo.placa || "—")}`, pageW / 2 + 5, y);
+    if (vehiculo.anio) doc.text(`Ano: ${vehiculo.anio}`, pageW / 2 + 5, y + 4);
+  }
+
+  // ---- Vigencia y versión ----
+  y = Math.max(y + 10, 72);
+  doc.setDrawColor(GRAY_LIGHT);
+  doc.setLineWidth(0.3);
+  doc.line(margin, y, pageW - margin, y);
+  y += 5;
+
+  doc.setFontSize(9);
+  doc.setTextColor(GRAY_MED);
+  doc.setFont("helvetica", "bold");
+  doc.text("VIGENCIA:", margin, y);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(DARK);
+  doc.text(`${cotizacion.vigencia_dias || 15} dias`, margin + 22, y);
+
+  if (Number(cotizacion.version) > 1) {
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(GRAY_MED);
+    doc.text("VERSION:", pageW - margin - 30, y);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(DARK);
+    doc.text(String(cotizacion.version), pageW - margin, y, { align: "right" });
+  }
+
+  // ---- Servicios ----
+  y += 6;
+  const colCant = 18;
+  const colDesc = contentW - colCant - 30;
+
+  doc.setFillColor(225, 14, 29);
+  doc.rect(margin, y, contentW, 7, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.text("CANT.", margin + 2, y + 5);
+  doc.text("DESCRIPCION", margin + colCant + 2, y + 5);
+  doc.text("P. UNIT.", margin + contentW - 2, y + 5, { align: "right" });
+
+  y += 7;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+
+  const servicios = cotizacion.servicios || [];
+  servicios.forEach((servicio: any, i: number) => {
+    if (i % 2 === 1) {
+      doc.setFillColor(245, 245, 245);
+      doc.rect(margin, y, contentW, 7, 'F');
+    }
+    doc.setTextColor(DARK);
+    doc.text("1", margin + 2, y + 5);
+    const descripcion = texto(servicio.nombre || servicio.descripcion || "");
+    const lineas = doc.splitTextToSize(descripcion, colDesc - 4);
+    doc.text(lineas[0] || "", margin + colCant + 2, y + 5);
+    doc.text(fmtMoney(servicio.precio), margin + contentW - 2, y + 5, { align: "right" });
+    y += 7;
+    if (y > 240) {
+      doc.addPage();
+      y = 20;
+    }
+  });
+
+  doc.setDrawColor(GRAY_LIGHT);
+  doc.rect(margin, y - servicios.length * 7, contentW, servicios.length * 7 + 7);
+
+  // ---- Totales ----
+  y += 5;
+  const totalsX = pageW - margin - 75;
+  const totalsW = 75;
+  const valueX = totalsX + totalsW - 2;
+
+  doc.setFontSize(9);
+  doc.setTextColor(GRAY_DARK);
+  doc.setFont("helvetica", "normal");
+  doc.text("Subtotal:", totalsX, y);
+  doc.text(`$${fmtMoney(cotizacion.subtotal)}`, valueX, y, { align: "right" });
+  y += 5;
+
+  if (Number(cotizacion.descuento) > 0) {
+    doc.text("Descuento:", totalsX, y);
+    doc.text(`-$${fmtMoney(cotizacion.descuento)}`, valueX, y, { align: "right" });
+    y += 5;
+  }
+
+  doc.setFillColor(225, 14, 29);
+  doc.rect(totalsX - 2, y - 2, totalsW, 9, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  doc.text("TOTAL:", totalsX, y + 4);
+  doc.text(`$${fmtMoney(cotizacion.total)}`, valueX, y + 4, { align: "right" });
+
+  // ---- Notas ----
+  if (cotizacion.notas) {
+    y += 14;
+    doc.setTextColor(GRAY_MED);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.text("NOTAS", margin, y);
+    y += 4;
+    doc.setTextColor(GRAY_DARK);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    const notas = doc.splitTextToSize(texto(cotizacion.notas), contentW);
+    doc.text(notas.slice(0, 6), margin, y);
+  }
+
+  // ---- Pie ----
+  const footerY = 260;
+  doc.setDrawColor(GRAY_LIGHT);
+  doc.line(margin, footerY, pageW - margin, footerY);
+  doc.setTextColor(GRAY_MED);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.text("PROAUTO Taller SV  -  8 Av Sur Entre 27 y 29 Calle Pte, Santa Ana", pageW / 2, footerY + 5, { align: "center" });
+  doc.text("Tel: 6866-0952 / 2406-8129", pageW / 2, footerY + 9, { align: "center" });
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(RED);
+  doc.setFontSize(9);
+  doc.text("Gracias por preferirnos!", pageW / 2, footerY + 15, { align: "center" });
+
+  return abToBase64(doc.output('arraybuffer'));
+}
