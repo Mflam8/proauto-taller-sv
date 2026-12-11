@@ -17,9 +17,12 @@ import { cargarConCache, cotizacionesPendientes } from "@/lib/offline";
 import { useCola } from "@/hooks/useOffline";
 import { descargarCotizacionPDF } from "@/lib/descargarPdf";
 import { useToast } from "@/components/ui/use-toast";
+import { useNavigate } from "react-router-dom";
+import { aprobarCotizacionConExpediente } from "@/lib/aprobarCotizacion";
 
 export default function Cotizaciones() {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
   const [filterEstado, setFilterEstado] = useState("all");
   const [mostrarHistorial, setMostrarHistorial] = useState(false);
@@ -58,14 +61,17 @@ export default function Cotizaciones() {
   const todasLasCotizaciones = [...pendientes, ...cotizaciones];
 
   const aprobarMutation = useMutation({
-    mutationFn: ({ id, metodo }) => base44.entities.Cotizacion.update(id, {
-      estado: 'Aprobada',
-      fecha_aprobacion: new Date().toISOString(),
-      metodo_aprobacion: metodo
-    }),
-    onSuccess: () => {
+    mutationFn: ({ cotizacion, metodo }) => aprobarCotizacionConExpediente(cotizacion, metodo),
+    onSuccess: (expediente) => {
       queryClient.invalidateQueries({ queryKey: ['cotizaciones'] });
+      queryClient.invalidateQueries({ queryKey: ['expedientes'] });
+      navigate(`/Expedientes/${expediente.id}`);
     },
+    onError: (error) => toast({
+      variant: "destructive",
+      title: "No se pudo aprobar la cotización",
+      description: error.message || "Vuelve a intentarlo.",
+    }),
   });
 
   const getClienteNombre = (clienteId) => {
@@ -120,9 +126,9 @@ export default function Cotizaciones() {
     setEditingCotizacion(null);
   };
 
-  const handleAprobar = async (id, metodo) => {
-    if (window.confirm(`¿Aprobar esta cotización por ${metodo}?`)) {
-      aprobarMutation.mutate({ id, metodo });
+  const handleAprobar = (cotizacion, metodo) => {
+    if (window.confirm(`¿Aprobar esta cotización por ${metodo} y abrir su expediente?`)) {
+      aprobarMutation.mutate({ cotizacion, metodo });
     }
   };
 
@@ -406,7 +412,8 @@ export default function Cotizaciones() {
                           {cotizacion.estado === 'Pendiente' && !cotizacion._pendiente && cotizacion.vigente !== false && (
                             <Button
                               size="sm"
-                              onClick={() => handleAprobar(cotizacion.id, 'Digital')}
+                              onClick={() => handleAprobar(cotizacion, 'Digital')}
+                              disabled={aprobarMutation.isPending}
                               className="bg-green-600 hover:bg-green-700 text-white"
                             >
                               <CheckCircle className="w-4 h-4" />

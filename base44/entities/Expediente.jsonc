@@ -6,6 +6,10 @@
       "type": "string",
       "description": "N\u00famero \u00fanico del expediente (ej: EXP-2026-001)"
     },
+    "cotizacion_id": {
+      "type": "string",
+      "description": "Cotizaci\u00f3n aprobada que origin\u00f3 este expediente"
+    },
     "cliente_id": {
       "type": "string",
       "description": "ID del cliente"

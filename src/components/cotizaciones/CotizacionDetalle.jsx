@@ -10,10 +10,13 @@ import { payloadCotizacion, numeroCotizacion } from "@/lib/documentosCorreo";
 import { cargarConCache } from "@/lib/offline";
 import { descargarCotizacionPDF } from "@/lib/descargarPdf";
 import { useToast } from "@/components/ui/use-toast";
+import { useNavigate } from "react-router-dom";
+import { aprobarCotizacionConExpediente } from "@/lib/aprobarCotizacion";
 
 export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [showEnviar, setShowEnviar] = useState(false);
   const [descargando, setDescargando] = useState(false);
 
@@ -53,14 +56,17 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
   });
 
   const aprobarMutation = useMutation({
-    mutationFn: (metodo) => base44.entities.Cotizacion.update(cotizacion.id, {
-      estado: 'Aprobada',
-      fecha_aprobacion: new Date().toISOString(),
-      metodo_aprobacion: metodo
-    }),
-    onSuccess: () => {
+    mutationFn: (metodo) => aprobarCotizacionConExpediente(cotizacion, metodo),
+    onSuccess: (expediente) => {
       queryClient.invalidateQueries({ queryKey: ['cotizaciones'] });
+      queryClient.invalidateQueries({ queryKey: ['expedientes'] });
+      navigate(`/Expedientes/${expediente.id}`);
     },
+    onError: (error) => toast({
+      variant: "destructive",
+      title: "No se pudo aprobar la cotización",
+      description: error.message || "Vuelve a intentarlo.",
+    }),
   });
 
   const rechazarMutation = useMutation({
@@ -73,7 +79,7 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
   });
 
   const handleAprobar = (metodo) => {
-    if (window.confirm(`¿Aprobar esta cotización por ${metodo}?`)) {
+    if (window.confirm(`¿Aprobar esta cotización por ${metodo} y abrir su expediente?`)) {
       aprobarMutation.mutate(metodo);
     }
   };

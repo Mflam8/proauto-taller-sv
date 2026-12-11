@@ -24,19 +24,42 @@ export default function GenerarFacturaForm({ expediente, cliente, vehiculo, onSu
     enabled: !!expediente.id,
   });
 
+  const { data: cotizacion, isLoading: cargandoCotizacion } = useQuery({
+    queryKey: ["cotizacion-expediente", expediente.cotizacion_id],
+    queryFn: () => base44.entities.Cotizacion.get(expediente.cotizacion_id),
+    enabled: !!expediente.cotizacion_id,
+  });
+
   const trabajosOrdenados = [...trabajos].sort((a, b) => {
     const fechaA = a.created_date ? new Date(a.created_date).getTime() : 0;
     const fechaB = b.created_date ? new Date(b.created_date).getTime() : 0;
     return fechaA - fechaB;
   });
 
-  // Build invoice items in the same order the trabajos were captured.
-  const initialItems = trabajosOrdenados.map(t => ({
-    descripcion: t.descripcion,
-    cantidad: t.cantidad || 1,
-    precio_unitario: t.precio_unitario || 0,
-    subtotal: t.subtotal || 0,
-  }));
+  // If the expediente came from an approved quote, invoice its saved service snapshot.
+  const itemsCotizacion = cotizacion ? [
+    ...(cotizacion.servicios || []).map(servicio => ({
+      descripcion: servicio.descripcion ? `${servicio.nombre}: ${servicio.descripcion}` : servicio.nombre,
+      cantidad: 1,
+      precio_unitario: Number(servicio.precio) || 0,
+      subtotal: Number(servicio.precio) || 0,
+    })),
+    ...(Number(cotizacion.descuento) > 0 ? [{
+      descripcion: `Descuento cotización ${cotizacion.numero_cotizacion || ""}`.trim(),
+      cantidad: 1,
+      precio_unitario: -Number(cotizacion.descuento),
+      subtotal: -Number(cotizacion.descuento),
+    }] : []),
+  ] : [];
+
+  const initialItems = trabajosOrdenados.length
+    ? trabajosOrdenados.map(t => ({
+        descripcion: t.descripcion,
+        cantidad: t.cantidad || 1,
+        precio_unitario: t.precio_unitario || 0,
+        subtotal: t.subtotal || 0,
+      }))
+    : itemsCotizacion;
 
   const [items, setItems] = useState(null); // null = not yet initialized
   const [formaPago, setFormaPago] = useState("Contado");
@@ -236,6 +259,9 @@ export default function GenerarFacturaForm({ expediente, cliente, vehiculo, onSu
       {/* Items table */}
       <div>
         <h4 className="text-sm font-semibold text-gray-700 mb-2">Detalle de Servicios</h4>
+        {expediente.cotizacion_id && cargandoCotizacion && (
+          <p className="mb-2 text-sm text-gray-500">Cargando servicios de la cotización aprobada...</p>
+        )}
         
         {/* Header */}
         <div className="hidden md:grid grid-cols-12 gap-2 text-xs font-semibold text-gray-500 px-3 py-2 bg-gray-100 rounded-t-lg">
@@ -354,11 +380,11 @@ export default function GenerarFacturaForm({ expediente, cliente, vehiculo, onSu
         <Button variant="outline" onClick={onClose}>Cancelar</Button>
         <Button
           onClick={handleGenerar}
-          disabled={createFacturaMutation.isPending || displayItems.length === 0 || (!vehiculo && (!esGerencia || !motivoExcepcion.trim()))}
+          disabled={createFacturaMutation.isPending || cargandoCotizacion || displayItems.length === 0 || (!vehiculo && (!esGerencia || !motivoExcepcion.trim()))}
           className="bg-gradient-to-r from-[#E31E24] to-[#B71C1C] hover:from-[#B71C1C] hover:to-[#8B0000] text-white shadow-md gap-2"
         >
           <Receipt className="w-4 h-4" />
-          {createFacturaMutation.isPending ? "Generando..." : "Generar Factura"}
+          {createFacturaMutation.isPending ? "Generando..." : cargandoCotizacion ? "Cargando cotización..." : "Generar Factura"}
         </Button>
       </div>
     </div>

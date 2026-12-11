@@ -54,14 +54,14 @@ export default function Expedientes() {
   const { data: clientes = [] } = useQuery({
     queryKey: ["clientes"],
     queryFn: () => cargarConCache("clientes", () =>
-      base44.entities.Cliente.filter({}, { limit: 2000, sort: "nombre_completo" }).then(p => p.items)
+      base44.entities.Cliente.filter({}, "nombre_completo", 2000)
     ),
   });
 
   const { data: vehiculos = [] } = useQuery({
     queryKey: ["vehiculos"],
     queryFn: () => cargarConCache("vehiculos", () =>
-      base44.entities.Vehiculo.filter({}, { limit: 2000 }).then(p => p.items)
+      base44.entities.Vehiculo.filter({}, "-created_date", 2000)
     ),
   });
 
