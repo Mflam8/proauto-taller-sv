@@ -6,10 +6,17 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Plus, Trash2, CheckCircle, Clock, Wrench, ShieldCheck } from "lucide-react";
+import { Plus, Trash2, CheckCircle, Clock, Wrench, ShieldCheck, Camera, Loader2, Receipt } from "lucide-react";
+import GastoForm from "@/components/gastos/GastoForm";
+import FotoRecepcion from "@/components/inspeccion/FotoRecepcion";
 import { puedeDefinirCostos, esTecnico } from "@/lib/permissions";
 
 const TIPOS = ["Mano de Obra", "Mano de Obra Pintura", "Repuesto", "Insumo", "Diagnóstico", "Otro"];
+const lineasGastoRepuesto = (g) => Array.isArray(g?.detalles_repuestos) && g.detalles_repuestos.length
+  ? g.detalles_repuestos
+  : (g?.trabajo_id ? [{ trabajo_id: g.trabajo_id, costo_total: g.monto, descripcion: g.concepto, cantidad: 1 }] : []);
+const gastoParaTrabajo = (gastos, trabajoId) => gastos.find((g) => lineasGastoRepuesto(g).some((d) => d.trabajo_id === trabajoId)) || null;
+const costoTrabajoEnGasto = (gasto, trabajoId) => lineasGastoRepuesto(gasto).filter((d) => d.trabajo_id === trabajoId).reduce((s, d) => s + (Number(d.costo_total) || 0), 0);
 
 const estadoColor = {
   "Pendiente": "bg-yellow-100 text-yellow-800",
@@ -29,9 +36,13 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyTrabajo);
   const [saving, setSaving] = useState(false);
+  const [subiendoEvidencia, setSubiendoEvidencia] = useState(null);
   const [busquedaCatalogo, setBusquedaCatalogo] = useState("");
   const [trabajoEnRevision, setTrabajoEnRevision] = useState(null);
   const [ajuste, setAjuste] = useState({ precio_aprobado: "", motivo: "", aprobado_por_nombre: "" });
+  const [compraAbierta, setCompraAbierta] = useState(false);
+  const [gastoCompra, setGastoCompra] = useState(null);
+  const [compraInicial, setCompraInicial] = useState({});
 
   const { data: trabajos = [], refetch } = useQuery({
     queryKey: ["trabajos", expediente.id],
@@ -47,6 +58,12 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
   const { data: usuario } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
   const esSupervisor = puedeDefinirCostos(usuario);
   const vistaTecnico = esTecnico(usuario);
+  const puedeVerGastos = usuario?.role === "admin";
+  const { data: gastosRepuestos = [], refetch: refetchGastos } = useQuery({
+    queryKey: ["gastos-repuestos-expediente", expediente.id],
+    queryFn: () => base44.entities.Gasto.filter({ expediente_id: expediente.id }, "-fecha_compra", 500),
+    enabled: !!expediente.id && puedeVerGastos,
+  });
 
   const tecnicos = empleados.filter(e => ["Técnico", "Pintura"].includes(e.tipo) && e.activo !== false);
 
@@ -163,7 +180,10 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
         precio_sugerido: Number(form.precio_sugerido) || 0,
         subtotal: calcSubtotal(form),
       };
-      if (tecnicoSel) data.tecnico_id = tecnicoSel.id;
+      if (tecnicoSel) {
+        data.tecnico_id = tecnicoSel.id;
+        data.tecnico_email = tecnicoSel.email || "";
+      }
       const creado = await base44.entities.TrabajoExpediente.create(data);
       qc.invalidateQueries(["trabajos", expediente.id]);
       setForm(emptyTrabajo);
@@ -213,6 +233,41 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
   const handleEstado = async (t, estado) => {
     await base44.entities.TrabajoExpediente.update(t.id, { estado });
     refetch();
+  };
+
+  const abrirCompraProveedor = (trabajo) => {
+    const existente = gastoParaTrabajo(gastosRepuestos, trabajo.id);
+    setGastoCompra(existente);
+    setCompraInicial({
+      categoria: "Repuestos",
+      concepto: trabajo.descripcion,
+      monto: existente?.monto ?? "",
+      proveedor_id: existente?.proveedor_id || "",
+      fecha_compra: existente?.fecha_compra || "",
+      cliente_id: expediente.cliente_id,
+      vehiculo_id: expediente.vehiculo_id,
+      expediente_id: expediente.id,
+      trabajo_id: trabajo.id,
+    });
+    setCompraAbierta(true);
+  };
+
+  const agregarEvidencia = async (trabajo, event) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    setSubiendoEvidencia(trabajo.id);
+    try {
+      const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+      const evidencia = Array.isArray(trabajo.evidencia_urls) ? trabajo.evidencia_urls : [];
+      await base44.entities.TrabajoExpediente.update(trabajo.id, { evidencia_urls: [...evidencia, file_uri] });
+      await refetch();
+    } catch (error) {
+      alert("No se pudo guardar la foto final: " + mensajeError(error));
+    } finally {
+      setSubiendoEvidencia(null);
+    }
   };
 
   const trabajosOrdenados = [...trabajos].sort((a, b) => {
@@ -319,7 +374,7 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
           </div>
         )}
         {trabajosOrdenados.map(t => (
-          <div key={t.id} className="flex items-start gap-3 p-3 bg-gray-50 rounded-xl border">
+          <div key={t.id} className="flex flex-col gap-3 rounded-xl border bg-gray-50 p-3 sm:flex-row sm:items-start">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-medium text-sm text-gray-900">{t.descripcion}</span>
@@ -329,11 +384,36 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
               {!vistaTecnico && (
                 <p className="text-xs text-gray-500">{t.cantidad} × ${(t.precio_unitario || 0).toFixed(2)} = <span className="font-semibold text-gray-800">${(t.subtotal || 0).toFixed(2)}</span></p>
               )}
+              {t.tipo === "Repuesto" && puedeVerGastos && (() => {
+                const compra = gastoParaTrabajo(gastosRepuestos, t.id);
+                if (!compra) return null;
+                const costo = costoTrabajoEnGasto(compra, t.id);
+                return <p className="mt-1 rounded-md bg-emerald-50 px-2 py-1 text-xs text-emerald-800">Costo proveedor: ${costo.toFixed(2)} · Margen bruto estimado: ${((Number(t.subtotal) || 0) - costo).toFixed(2)} · {compra.proveedor || "Proveedor"}</p>;
+              })()}
+              {t.tipo === "Repuesto" && esSupervisor && (
+                <Button size="sm" variant="outline" className="mt-2 min-h-9 gap-1 text-xs" onClick={() => abrirCompraProveedor(t)}>
+                  <Receipt className="h-3.5 w-3.5" />
+                  {gastoParaTrabajo(gastosRepuestos, t.id) ? "Editar factura del proveedor" : "Registrar compra al proveedor"}
+                </Button>
+              )}
               {t.precio_ajustado_por && <p className="text-[11px] text-green-700 mt-1">Revisado por: {t.precio_ajustado_por}{t.motivo_ajuste_precio ? ` · ${t.motivo_ajuste_precio}` : ""}</p>}
+              <div className="mt-3 space-y-2">
+                <p className="text-xs font-semibold text-gray-700">Evidencia fotográfica final</p>
+                {Array.isArray(t.evidencia_urls) && t.evidencia_urls.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {t.evidencia_urls.map((fileUri, index) => <FotoRecepcion key={`${fileUri}-${index}`} fileUri={fileUri} alt={`Evidencia final ${index + 1}`} className="h-20 w-24 rounded-lg object-cover" />)}
+                  </div>
+                ) : <p className="text-xs text-gray-500">Sin fotos finales registradas</p>}
+                <label className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-gray-300 px-3 text-xs font-semibold text-gray-700 hover:bg-white ${subiendoEvidencia !== null ? "pointer-events-none opacity-60" : ""}`}>
+                  {subiendoEvidencia === t.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                  {subiendoEvidencia === t.id ? "Guardando foto…" : "Agregar foto final"}
+                  <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={event => agregarEvidencia(t, event)} disabled={subiendoEvidencia !== null} />
+                </label>
+              </div>
             </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap sm:flex-shrink-0">
               {esSupervisor && (
-                <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={() => abrirRevision(t)}>
+                <Button size="sm" variant="outline" className="min-h-10 flex-1 gap-1 px-2 text-xs sm:min-h-7 sm:flex-none" onClick={() => abrirRevision(t)}>
                   <ShieldCheck className="w-3 h-3" /> Revisar
                 </Button>
               )}
@@ -342,7 +422,7 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
                 onValueChange={v => handleEstado(t, v)}
                 disabled={vistaTecnico && t.tecnico_id !== usuario?.empleado_id}
               >
-                <SelectTrigger className="h-8 text-xs w-32">
+                <SelectTrigger className="h-10 w-full text-xs sm:h-7 sm:w-32">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -367,6 +447,14 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
           <span className="text-xl font-bold">${total.toFixed(2)}</span>
         </div>
       )}
+
+      <GastoForm
+        open={compraAbierta}
+        gasto={gastoCompra}
+        initialData={compraInicial}
+        onClose={() => { setCompraAbierta(false); setGastoCompra(null); }}
+        onSaved={() => { refetchGastos(); qc.invalidateQueries(["gastos-semana"]); }}
+      />
 
       <Dialog open={!!trabajoEnRevision} onOpenChange={open => !open && setTrabajoEnRevision(null)}>
         <DialogContent className="max-w-md">

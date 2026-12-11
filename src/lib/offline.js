@@ -1,0 +1,174 @@
+// Trabajo sin conexión para PROAUTO.
+// - Guarda copias de las listas que se consultan en el teléfono (caché local).
+// - Encola en el teléfono lo que se registra sin internet y lo sincroniza al reconectar,
+//   sin duplicar registros (cada operación lleva su propia clave).
+import { base44 } from "@/api/base44Client";
+
+const CLAVE_COLA = "proauto_cola_sync_v1";
+const PREFIJO_CACHE = "proauto_cache_v1:";
+const EVENTO_COLA = "proauto-cola-cambio";
+
+export const EVENTO_COLA_CAMBIO = EVENTO_COLA;
+
+export const estaEnLinea = () =>
+  typeof navigator === "undefined" ? true : navigator.onLine !== false;
+
+const leerJSON = (clave, respaldo) => {
+  try {
+    const raw = localStorage.getItem(clave);
+    return raw ? JSON.parse(raw) : respaldo;
+  } catch {
+    return respaldo;
+  }
+};
+
+const escribirJSON = (clave, valor) => {
+  try {
+    localStorage.setItem(clave, JSON.stringify(valor));
+  } catch {
+    // sin espacio o navegador restringido: seguimos en línea
+  }
+};
+
+// ---------- Caché de consultas ----------
+export function guardarCache(clave, datos) {
+  escribirJSON(PREFIJO_CACHE + clave, { fecha: new Date().toISOString(), datos });
+}
+
+export function leerCache(clave) {
+  return leerJSON(PREFIJO_CACHE + clave, null);
+}
+
+export const fechaCache = (clave) => leerCache(clave)?.fecha || null;
+
+export async function cargarConCache(clave, cargar) {
+  const cache = leerCache(clave);
+  if (!estaEnLinea()) {
+    if (cache?.datos) return cache.datos;
+    throw new Error("Sin conexión y sin datos guardados en este teléfono.");
+  }
+  try {
+    const datos = await cargar();
+    guardarCache(clave, datos);
+    return datos;
+  } catch (error) {
+    if (cache?.datos) return cache.datos;
+    throw error;
+  }
+}
+
+// ---------- Cola de registros pendientes ----------
+export function leerCola() {
+  const cola = leerJSON(CLAVE_COLA, []);
+  return Array.isArray(cola) ? cola : [];
+}
+
+function guardarCola(cola) {
+  escribirJSON(CLAVE_COLA, cola);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(EVENTO_COLA));
+}
+
+export function encolar(operacion) {
+  const item = {
+    id: crypto.randomUUID(),
+    creado: new Date().toISOString(),
+    intentos: 0,
+    ...operacion,
+  };
+  guardarCola([...leerCola(), item]);
+  return item;
+}
+
+function quitarDeCola(id) {
+  guardarCola(leerCola().filter((op) => op.id !== id));
+}
+
+function marcarError(id, mensaje) {
+  guardarCola(
+    leerCola().map((op) =>
+      op.id === id ? { ...op, intentos: (op.intentos || 0) + 1, error: mensaje } : op
+    )
+  );
+}
+
+export const esErrorDeRed = (error) => {
+  if (!estaEnLinea()) return true;
+  const mensaje = String(error?.message || error || "").toLowerCase();
+  return (
+    mensaje.includes("failed to fetch") ||
+    mensaje.includes("fetch failed") ||
+    mensaje.includes("load failed") ||
+    mensaje.includes("network") ||
+    mensaje.includes("offline")
+  );
+};
+
+async function ejecutarOperacion(op) {
+  if (op.tipo === "cotizacion-crear") {
+    // Evita duplicados si el registro ya llegó al servidor en un intento anterior.
+    const existentes = await base44.entities.Cotizacion.filter({
+      numero_cotizacion: op.datos.numero_cotizacion,
+    });
+    if (existentes.length) return;
+    await base44.entities.Cotizacion.create(op.datos);
+    return;
+  }
+  if (op.tipo === "cotizacion-actualizar") {
+    await base44.entities.Cotizacion.update(op.registro_id, op.datos);
+    return;
+  }
+  if (op.tipo === "pago") {
+    // registrarPago deduplica por idempotencia_id: reintentar nunca cobra dos veces.
+    const res = await base44.functions.invoke("registrarPago", op.payload);
+    if (res.data?.error) throw new Error(res.data.error);
+    return;
+  }
+  if (op.tipo === "correo") {
+    const res = await base44.functions.invoke(op.funcion, op.payload);
+    if (res.data?.error) throw new Error(res.data.error);
+    return;
+  }
+  throw new Error(`Operación pendiente desconocida: ${op.tipo}`);
+}
+
+let sincronizando = false;
+
+export async function sincronizarCola() {
+  if (sincronizando || !estaEnLinea()) {
+    return { procesados: 0, fallidos: 0, pendientes: leerCola().length };
+  }
+  sincronizando = true;
+  let procesados = 0;
+  let fallidos = 0;
+  try {
+    for (const op of leerCola()) {
+      try {
+        await ejecutarOperacion(op);
+        procesados += 1;
+        quitarDeCola(op.id);
+      } catch (error) {
+        fallidos += 1;
+        marcarError(op.id, error?.message || "No se pudo sincronizar");
+        break; // conserva el orden; se reintenta al reconectar
+      }
+    }
+  } finally {
+    sincronizando = false;
+  }
+  return { procesados, fallidos, pendientes: leerCola().length };
+}
+
+// Cotizaciones guardadas en el teléfono que todavía no llegan al sistema.
+export function cotizacionesPendientes() {
+  return leerCola()
+    .filter((op) => op.tipo === "cotizacion-crear")
+    .map((op) => ({ ...op.datos, id: op.id, created_date: op.creado, _pendiente: true }));
+}
+
+export function correosPendientes() {
+  return leerCola().filter((op) => op.tipo === "correo");
+}
+
+export function descartarOperacion(id) {
+  quitarDeCola(id);
+}

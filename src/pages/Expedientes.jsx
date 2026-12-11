@@ -6,11 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Search, FolderOpen, Car, User, Clock, AlertCircle } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import ExpedienteForm from "@/components/expedientes/ExpedienteForm";
 import { esTecnico } from "@/lib/permissions";
+import { cargarConCache } from "@/lib/offline";
 
 const ESTADOS = [
   "Todos", "Recibido", "En Diagnóstico", "Esperando Aprobación", "Aprobado",
@@ -35,29 +37,34 @@ const estadoColor = {
 
 export default function Expedientes() {
   const [search, setSearch] = useState("");
-  const [filtroEstado, setFiltroEstado] = useState("Todos");
+  const [filtroEstado, setFiltroEstado] = useState(null);
   const [showForm, setShowForm] = useState(false);
 
+  const { data: user } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
+  const vistaTecnico = esTecnico(user);
+  const filtroActual = filtroEstado || (vistaTecnico ? "Recibido" : "Todos");
   const navigate = useNavigate();
   const qc = useQueryClient();
 
   const { data: expedientes = [], isLoading } = useQuery({
     queryKey: ["expedientes"],
-    queryFn: () => base44.entities.Expediente.list("-created_date"),
+    queryFn: () => cargarConCache("expedientes", () => base44.entities.Expediente.list("-created_date")),
   });
 
   const { data: clientes = [] } = useQuery({
     queryKey: ["clientes"],
-    queryFn: () => base44.entities.Cliente.list(),
+    queryFn: () => cargarConCache("clientes", () =>
+      base44.entities.Cliente.filter({}, { limit: 2000, sort: "nombre_completo" }).then(p => p.items)
+    ),
   });
 
   const { data: vehiculos = [] } = useQuery({
     queryKey: ["vehiculos"],
-    queryFn: () => base44.entities.Vehiculo.list(),
+    queryFn: () => cargarConCache("vehiculos", () =>
+      base44.entities.Vehiculo.filter({}, { limit: 2000 }).then(p => p.items)
+    ),
   });
 
-  const { data: usuario } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
-  const vistaTecnico = esTecnico(usuario);
 
   const clienteMap = Object.fromEntries(clientes.map(c => [c.id, c]));
   const vehiculoMap = Object.fromEntries(vehiculos.map(v => [v.id, v]));
@@ -70,7 +77,7 @@ export default function Expedientes() {
       cliente?.nombre_completo?.toLowerCase().includes(search.toLowerCase()) ||
       vehiculo?.placa?.toLowerCase().includes(search.toLowerCase()) ||
       vehiculo?.marca?.toLowerCase().includes(search.toLowerCase());
-    const matchEstado = filtroEstado === "Todos" || exp.estado_interno === filtroEstado;
+    const matchEstado = filtroActual === "Todos" || exp.estado_interno === filtroActual;
     return matchSearch && matchEstado;
   });
 
@@ -79,7 +86,7 @@ export default function Expedientes() {
   const listos = expedientes.filter(e => e.estado_interno === "Listo para Entrega").length;
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto">
+    <div className="mx-auto w-full max-w-7xl px-3 py-4 pb-10 sm:p-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
@@ -87,7 +94,7 @@ export default function Expedientes() {
           <p className="text-gray-500 text-sm">{activos} activos · {listos} listos para entrega</p>
         </div>
         {!vistaTecnico && (
-          <Button onClick={() => setShowForm(true)} className="bg-[#E31E24] hover:bg-[#B71C1C] gap-2">
+          <Button onClick={() => setShowForm(true)} className="min-h-11 w-full gap-2 bg-[#E31E24] hover:bg-[#B71C1C] sm:w-auto">
             <Plus className="w-4 h-4" /> Nuevo Expediente
           </Button>
         )}
@@ -105,24 +112,40 @@ export default function Expedientes() {
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <Input placeholder="Buscar por expediente, cliente, placa..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
+          <Input placeholder="Buscar por expediente, cliente, placa..." className="h-11 pl-9 text-base sm:text-sm" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
       </div>
 
-      {/* Tabs de estado */}
-      <div className="flex gap-2 flex-wrap mb-5">
-        {ESTADOS.slice(0, 8).map(estado => (
-          <button
-            key={estado}
-            onClick={() => setFiltroEstado(estado)}
-            className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${filtroEstado === estado ? "bg-[#E31E24] text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
-          >
-            {estado}
-            {estado !== "Todos" && (
-              <span className="ml-1">({expedientes.filter(e => e.estado_interno === estado).length})</span>
-            )}
-          </button>
-        ))}
+      {/* Filtros de estado: selector cómodo en móvil y accesos directos en pantallas grandes */}
+      <div className="mb-5">
+        <div className="sm:hidden">
+          <Select value={filtroActual} onValueChange={setFiltroEstado}>
+            <SelectTrigger className="h-11 w-full bg-white">
+              <SelectValue placeholder="Filtrar por estado" />
+            </SelectTrigger>
+            <SelectContent>
+              {ESTADOS.map(estado => (
+                <SelectItem key={estado} value={estado}>
+                  {estado}{estado !== "Todos" ? ` (${expedientes.filter(e => e.estado_interno === estado).length})` : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="hidden flex-wrap gap-2 sm:flex">
+          {ESTADOS.map(estado => (
+            <button
+              key={estado}
+              onClick={() => setFiltroEstado(estado)}
+              className={`min-h-10 rounded-full px-3.5 text-xs font-medium transition-all ${filtroActual === estado ? "bg-[#E31E24] text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
+            >
+              {estado}
+              {estado !== "Todos" && (
+                <span className="ml-1">({expedientes.filter(e => e.estado_interno === estado).length})</span>
+              )}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Lista */}
@@ -138,22 +161,22 @@ export default function Expedientes() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.04 }}
               onClick={() => navigate(`/Expedientes/${exp.id}`)}
-              className="bg-white rounded-xl border p-4 cursor-pointer hover:shadow-md transition-shadow flex flex-col sm:flex-row sm:items-center gap-3"
+              className="flex min-w-0 cursor-pointer flex-col gap-3 rounded-xl border bg-white p-3 transition-shadow hover:shadow-md sm:flex-row sm:items-center sm:p-4"
             >
-              <div className="flex items-center gap-3 flex-1">
-                <div className="w-10 h-10 bg-[#E31E24]/10 rounded-xl flex items-center justify-center flex-shrink-0">
-                  <FolderOpen className="w-5 h-5 text-[#E31E24]" />
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-[#E31E24]/10">
+                  <FolderOpen className="h-5 w-5 text-[#E31E24]" />
                 </div>
-                <div>
-                  <p className="font-semibold text-gray-900">{exp.numero_expediente || `EXP-${exp.id?.slice(-6)?.toUpperCase()}`}</p>
-                  <p className="text-sm text-gray-500">{exp.motivo_visita}</p>
+                <div className="min-w-0">
+                  <p className="break-words font-semibold text-gray-900">{exp.numero_expediente || `EXP-${exp.id?.slice(-6)?.toUpperCase()}`}</p>
+                  <p className="break-words text-sm text-gray-500">{exp.motivo_visita}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 text-sm text-gray-600">
+              <div className="flex min-w-0 items-center gap-2 break-words text-sm text-gray-600">
                 <User className="w-3 h-3" />
                 {cliente?.nombre_completo || "—"}
               </div>
-              <div className="flex items-center gap-2 text-sm text-gray-600">
+              <div className="flex min-w-0 items-center gap-2 break-words text-sm text-gray-600">
                 <Car className="w-3 h-3" />
                 {vehiculo ? `${vehiculo.marca} ${vehiculo.modelo} · ${vehiculo.placa}` : "Servicio sin vehículo"}
               </div>
@@ -163,7 +186,7 @@ export default function Expedientes() {
                   {format(new Date(exp.fecha_ingreso), "dd MMM yyyy", { locale: es })}
                 </div>
               )}
-              <Badge className={estadoColor[exp.estado_interno] || "bg-gray-100 text-gray-800"}>
+              <Badge className={`max-w-full whitespace-normal break-words self-start text-left ${estadoColor[exp.estado_interno] || "bg-gray-100 text-gray-800"}`}>
                 {exp.estado_interno}
               </Badge>
             </motion.div>

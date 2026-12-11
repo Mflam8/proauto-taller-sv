@@ -1,8 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { jsPDF } from 'npm:jspdf@4.2.1';
 import { normalizarCorreo } from '../../shared/destinatario.ts';
-
-const LOGO_URL = "https://media.base44.com/images/public/691be028b7c98b3edbc7aec7/3462a2501_527724637_10228100711375307_2433035938491200389_n.jpg";
+import { abToBase64, escapeText, fmtDate, fmtMoney, cargarLogoDataUrl } from '../../shared/pdfComun.ts';
 
 const RED = "#e10e1d";
 const RED_DARK = "#B71C1C";
@@ -11,34 +10,6 @@ const GRAY_DARK = "#424242";
 const GRAY_MED = "#757575";
 const GRAY_LIGHT = "#E8E8E8";
 const GRAY_BG = "#F5F5F5";
-
-function abToBase64(buf) {
-  const bytes = new Uint8Array(buf);
-  let binary = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
-function escapeText(s) {
-  if (s == null) return "";
-  return String(s);
-}
-
-function fmtMoney(n) {
-  return (n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function fmtDate(d) {
-  if (!d) return new Date().toLocaleDateString("es-SV");
-  try {
-    return new Date(d).toLocaleDateString("es-SV", { day: "2-digit", month: "long", year: "numeric" });
-  } catch {
-    return String(d);
-  }
-}
 
 Deno.serve(async (req) => {
   try {
@@ -57,17 +28,7 @@ Deno.serve(async (req) => {
     const numeroFactura = factura.numero_factura || factura.id?.slice(0, 8) || "N/A";
 
     // Fetch logo as base64
-    let logoDataUrl = null;
-    try {
-      const logoResp = await fetch(LOGO_URL);
-      if (logoResp.ok) {
-        const logoBuf = await logoResp.arrayBuffer();
-        const logoB64 = abToBase64(logoBuf);
-        logoDataUrl = `data:image/jpeg;base64,${logoB64}`;
-      }
-    } catch (e) {
-      // Logo is optional — continue without it
-    }
+    const logoDataUrl = await cargarLogoDataUrl();
 
     // Build PDF
     const doc = new jsPDF({ unit: 'mm', format: 'letter' });

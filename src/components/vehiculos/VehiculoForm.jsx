@@ -9,13 +9,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Save, X } from "lucide-react";
 import ClienteCombobox from "@/components/clientes/ClienteCombobox";
 
-export default function VehiculoForm({ vehiculo, onClose }) {
+export default function VehiculoForm({ vehiculo, onClose, onSaved, clienteId }) {
   const [formData, setFormData] = useState(() => {
     if (vehiculo) {
       return { ...vehiculo, sin_placa: vehiculo.placa === "SIN PLACA", poliza: vehiculo.poliza || "" };
     }
     return {
-      cliente_id: "",
+      cliente_id: clienteId || "",
       placa: "",
       marca: "",
       modelo: "",
@@ -36,12 +36,14 @@ export default function VehiculoForm({ vehiculo, onClose }) {
     queryKey: ['clientes'],
     queryFn: () => base44.entities.Cliente.list(),
     initialData: [],
+    enabled: !clienteId,
   });
 
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.Vehiculo.create(data),
-    onSuccess: () => {
+    onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['vehiculos'] });
+      onSaved?.(created);
       onClose();
     },
   });
@@ -73,17 +75,19 @@ export default function VehiculoForm({ vehiculo, onClose }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="space-y-2 md:col-span-2">
-          <Label htmlFor="cliente_id" className="text-sm font-semibold text-gray-700">
-            Cliente *
-          </Label>
-          <ClienteCombobox
-            clientes={clientes}
-            value={formData.cliente_id}
-            onChange={(value) => handleChange('cliente_id', value)}
-            placeholder="Buscar cliente por nombre..."
-          />
-        </div>
+        {!clienteId && (
+          <div className="space-y-2 md:col-span-2">
+            <Label htmlFor="cliente_id" className="text-sm font-semibold text-gray-700">
+              Cliente *
+            </Label>
+            <ClienteCombobox
+              clientes={clientes}
+              value={formData.cliente_id}
+              onChange={(value) => handleChange('cliente_id', value)}
+              placeholder="Buscar cliente por nombre..."
+            />
+          </div>
+        )}
 
         <div className="space-y-2 md:col-span-2">
           <label className="flex items-center gap-2 text-sm cursor-pointer select-none">

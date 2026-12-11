@@ -8,12 +8,25 @@ import { cn } from "@/lib/utils";
  * ClienteCombobox — selector de cliente con búsqueda por texto.
  * Ordena los clientes alfabéticamente y permite escribir para filtrar.
  */
+const normalizar = (texto) =>
+  (texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
+// Búsqueda por nombre sin importar mayúsculas ni tildes ("jose" encuentra a "José").
+const filtrarPorNombre = (valor, busqueda) =>
+  normalizar(valor).includes(normalizar(busqueda)) ? 1 : 0;
+
 export default function ClienteCombobox({ clientes, value, onChange, placeholder = "Buscar cliente..." }) {
   const [open, setOpen] = useState(false);
 
-  const clientesOrdenados = [...(clientes || [])].sort((a, b) =>
-    (a.nombre_completo || "").localeCompare(b.nombre_completo || "", "es", { sensitivity: "base" })
-  );
+  const clientesOrdenados = [...(clientes || [])]
+    .filter((c) => (c.nombre_completo || "").trim())
+    .sort((a, b) =>
+      (a.nombre_completo || "").localeCompare(b.nombre_completo || "", "es", { sensitivity: "base" })
+    );
 
   const seleccionado = clientesOrdenados.find((c) => c.id === value);
 
@@ -41,7 +54,7 @@ export default function ClienteCombobox({ clientes, value, onChange, placeholder
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-        <Command>
+        <Command filter={filtrarPorNombre}>
           <div className="flex items-center border-b px-3">
             <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
             <CommandInput placeholder="Escriba el nombre del cliente..." className="h-9" />

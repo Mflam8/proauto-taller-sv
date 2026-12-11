@@ -10,6 +10,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import ClienteForm from "../components/clientes/ClienteForm.jsx";
 import ClienteDetalle from "../components/clientes/ClienteDetalle.jsx";
 import { puede, esDueno } from "@/lib/permissions";
+import { cargarConCache } from "@/lib/offline";
+
+const normalizar = (texto) =>
+  (texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export default function Clientes() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -20,13 +24,17 @@ export default function Clientes() {
 
   const { data: clientes = [], isLoading } = useQuery({
     queryKey: ['clientes'],
-    queryFn: () => base44.entities.Cliente.list('-created_date'),
+    queryFn: () => cargarConCache('clientes', () =>
+      base44.entities.Cliente.filter({}, 'nombre_completo', 2000)
+    ),
     initialData: [],
   });
 
   const { data: vehiculos = [] } = useQuery({
     queryKey: ['vehiculos'],
-    queryFn: () => base44.entities.Vehiculo.list(),
+    queryFn: () => cargarConCache('vehiculos', () =>
+      base44.entities.Vehiculo.filter({}, '-created_date', 2000)
+    ),
     initialData: [],
   });
 
@@ -41,11 +49,15 @@ export default function Clientes() {
     },
   });
 
-  const filteredClientes = clientes.filter(cliente =>
-    cliente.nombre_completo?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    cliente.telefono?.includes(searchTerm) ||
-    cliente.email?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredClientes = [...clientes]
+    .filter(cliente =>
+      normalizar(cliente.nombre_completo).includes(normalizar(searchTerm)) ||
+      (cliente.telefono || "").includes(searchTerm) ||
+      normalizar(cliente.email).includes(normalizar(searchTerm))
+    )
+    .sort((a, b) =>
+      (a.nombre_completo || "").localeCompare(b.nombre_completo || "", "es", { sensitivity: "base" })
+    );
 
   const handleEdit = (cliente) => {
     setEditingCliente(cliente);
