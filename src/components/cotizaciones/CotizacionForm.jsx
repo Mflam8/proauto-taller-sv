@@ -38,7 +38,7 @@ export default function CotizacionForm({ cotizacion, onClose }) {
   const { data: clientes = [] } = useQuery({
     queryKey: ['clientes', 'cotizacion'],
     queryFn: () => cargarConCache('clientes-cotizacion', () =>
-      base44.entities.Cliente.filter({}, { limit: 2000, sort: 'nombre_completo' }).then(p => p.items)
+      base44.entities.Cliente.filter({}, 'nombre_completo', 2000)
     ),
     initialData: [],
   });
@@ -46,7 +46,7 @@ export default function CotizacionForm({ cotizacion, onClose }) {
   const { data: vehiculos = [] } = useQuery({
     queryKey: ['vehiculos', 'cotizacion'],
     queryFn: () => cargarConCache('vehiculos-cotizacion', () =>
-      base44.entities.Vehiculo.filter({}, { limit: 2000 }).then(p => p.items)
+      base44.entities.Vehiculo.filter({}, '-created_date', 2000)
     ),
     initialData: [],
   });
@@ -54,7 +54,7 @@ export default function CotizacionForm({ cotizacion, onClose }) {
   const { data: servicios = [] } = useQuery({
     queryKey: ['servicios'],
     queryFn: () => cargarConCache('servicios', () =>
-      base44.entities.Servicio.filter({ activo: true }, { limit: 500 }).then(p => p.items)
+      base44.entities.Servicio.filter({ activo: true }, 'nombre', 500)
     ),
     initialData: [],
   });

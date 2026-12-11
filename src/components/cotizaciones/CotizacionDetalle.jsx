@@ -17,7 +17,7 @@ export default function CotizacionDetalle({ cotizacion }) {
     queryKey: ['cliente', cotizacion.cliente_id],
     queryFn: async () => {
       const clientes = await cargarConCache('clientes', () =>
-        base44.entities.Cliente.filter({}, { limit: 2000, sort: 'nombre_completo' }).then(p => p.items)
+        base44.entities.Cliente.filter({}, 'nombre_completo', 2000)
       );
       return clientes.find(c => c.id === cotizacion.cliente_id);
     },
@@ -27,7 +27,7 @@ export default function CotizacionDetalle({ cotizacion }) {
     queryKey: ['vehiculo', cotizacion.vehiculo_id],
     queryFn: async () => {
       const vehiculos = await cargarConCache('vehiculos', () =>
-        base44.entities.Vehiculo.filter({}, { limit: 2000 }).then(p => p.items)
+        base44.entities.Vehiculo.filter({}, '-created_date', 2000)
       );
       return vehiculos.find(v => v.id === cotizacion.vehiculo_id);
     },
