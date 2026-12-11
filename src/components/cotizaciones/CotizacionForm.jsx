@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -7,32 +7,52 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
-import { Save, X, Trash2, Loader2, UserPlus, Plus } from "lucide-react";
+import { Save, X, Loader2, UserPlus, Plus, History } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import ClienteCombobox from "@/components/clientes/ClienteCombobox";
 import ClienteForm from "@/components/clientes/ClienteForm";
 import VehiculoForm from "@/components/vehiculos/VehiculoForm";
+import ServicioSelector from "@/components/cotizaciones/ServicioSelector";
+import ServicioItem from "@/components/cotizaciones/ServicioItem";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cargarConCache, estaEnLinea, encolar, esErrorDeRed, guardarCache } from "@/lib/offline";
+import { numeroCotizacion } from "@/lib/documentosCorreo";
 
 export default function CotizacionForm({ cotizacion, onClose }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [guardando, setGuardando] = useState(false);
 
+  // Cuando viene una cotización anterior, se crea una versión nueva (la anterior queda en el historial).
+  const esNuevaVersion = !!cotizacion;
+
   const [mostrarAltaCliente, setMostrarAltaCliente] = useState(false);
   const [mostrarAltaVehiculo, setMostrarAltaVehiculo] = useState(false);
-  const [formData, setFormData] = useState(cotizacion || {
-    numero_cotizacion: `COT-${Date.now().toString().slice(-6)}`,
-    cliente_id: "",
-    vehiculo_id: "",
-    servicios: [],
-    subtotal: 0,
-    descuento: 0,
-    total: 0,
-    estado: "Pendiente",
-    notas: "",
-    vigencia_dias: 15
+
+  const [formData, setFormData] = useState(() => {
+    if (cotizacion) {
+      return {
+        cliente_id: cotizacion.cliente_id || "",
+        vehiculo_id: cotizacion.vehiculo_id || "",
+        servicios: (cotizacion.servicios || []).map((s) => ({
+          servicio_id: s.servicio_id || "",
+          nombre: s.nombre || "",
+          descripcion: s.descripcion || "",
+          precio: Number(s.precio) || 0,
+        })),
+        descuento: Number(cotizacion.descuento) || 0,
+        notas: cotizacion.notas || "",
+        vigencia_dias: Number(cotizacion.vigencia_dias) || 15,
+      };
+    }
+    return {
+      cliente_id: "",
+      vehiculo_id: "",
+      servicios: [],
+      descuento: 0,
+      notas: "",
+      vigencia_dias: 15,
+    };
   });
 
   const { data: clientes = [] } = useQuery({
@@ -63,42 +83,27 @@ export default function CotizacionForm({ cotizacion, onClose }) {
     ? vehiculos.filter(v => v.cliente_id === formData.cliente_id)
     : [];
 
-  const calcularTotales = (serviciosActualizados, descuento) => {
-    const subtotal = serviciosActualizados.reduce((sum, s) => sum + (Number(s.precio) || 0), 0);
-    const total = subtotal - (Number(descuento) || 0);
-    return { subtotal, total };
+  const subtotal = useMemo(
+    () => formData.servicios.reduce((sum, s) => sum + (Number(s.precio) || 0), 0),
+    [formData.servicios]
+  );
+  const descuento = Number(formData.descuento) || 0;
+  const total = Math.max(subtotal - descuento, 0);
+
+  const agregarServicio = (linea) => {
+    setFormData(prev => ({ ...prev, servicios: [...prev.servicios, linea] }));
   };
 
-  const handleAgregarServicio = (servicioId) => {
-    const servicio = servicios.find(s => s.id === servicioId);
-    if (!servicio) return;
-    const nuevosServicios = [...formData.servicios, {
-      servicio_id: servicio.id,
-      nombre: servicio.nombre,
-      descripcion: servicio.descripcion,
-      precio: servicio.precio_base
-    }];
-    const { subtotal, total } = calcularTotales(nuevosServicios, formData.descuento);
-    setFormData(prev => ({ ...prev, servicios: nuevosServicios, subtotal, total }));
+  const actualizarServicio = (index, cambios) => {
+    setFormData(prev => {
+      const serviciosActualizados = [...prev.servicios];
+      serviciosActualizados[index] = { ...serviciosActualizados[index], ...cambios };
+      return { ...prev, servicios: serviciosActualizados };
+    });
   };
 
-  const handleEliminarServicio = (index) => {
-    const nuevosServicios = formData.servicios.filter((_, i) => i !== index);
-    const { subtotal, total } = calcularTotales(nuevosServicios, formData.descuento);
-    setFormData(prev => ({ ...prev, servicios: nuevosServicios, subtotal, total }));
-  };
-
-  const handleCambiarPrecio = (index, nuevoPrecio) => {
-    const nuevosServicios = [...formData.servicios];
-    nuevosServicios[index] = { ...nuevosServicios[index], precio: parseFloat(nuevoPrecio) || 0 };
-    const { subtotal, total } = calcularTotales(nuevosServicios, formData.descuento);
-    setFormData(prev => ({ ...prev, servicios: nuevosServicios, subtotal, total }));
-  };
-
-  const handleCambiarDescuento = (descuento) => {
-    const descuentoNum = parseFloat(descuento) || 0;
-    const { subtotal, total } = calcularTotales(formData.servicios, descuentoNum);
-    setFormData(prev => ({ ...prev, descuento: descuentoNum, subtotal, total }));
+  const eliminarServicio = (index) => {
+    setFormData(prev => ({ ...prev, servicios: prev.servicios.filter((_, i) => i !== index) }));
   };
 
   const handleChange = (field, value) => {
@@ -126,15 +131,38 @@ export default function CotizacionForm({ cotizacion, onClose }) {
     if (!formData.cliente_id) return "Selecciona el cliente.";
     if (!formData.vehiculo_id) return "Selecciona el vehículo del cliente.";
     if (!formData.servicios.length) return "Agrega al menos un servicio.";
+    if (formData.servicios.some(s => !(s.nombre || "").trim())) return "Cada servicio necesita un nombre.";
     return null;
   };
 
+  const construirDatos = () => ({
+    cliente_id: formData.cliente_id,
+    vehiculo_id: formData.vehiculo_id,
+    servicios: formData.servicios.map(s => ({
+      servicio_id: s.servicio_id || "",
+      nombre: (s.nombre || "").trim(),
+      descripcion: (s.descripcion || "").trim(),
+      precio: Number(s.precio) || 0,
+    })),
+    subtotal,
+    descuento,
+    total,
+    estado: "Pendiente",
+    notas: formData.notas || "",
+    vigencia_dias: Number(formData.vigencia_dias) || 15,
+  });
+
   const guardarEnTelefono = (datos) => {
     encolar({
-      tipo: cotizacion?.id ? "cotizacion-actualizar" : "cotizacion-crear",
-      registro_id: cotizacion?.id,
-      datos,
-      descripcion: `Cotización ${datos.numero_cotizacion}`,
+      tipo: "cotizacion-crear",
+      datos: {
+        ...datos,
+        // Número provisional; el sistema le asigna el definitivo al sincronizar.
+        numero_cotizacion: `COT-TEMP-${Date.now()}`,
+        version: 1,
+        vigente: true,
+      },
+      descripcion: "Cotización nueva",
     });
     queryClient.invalidateQueries({ queryKey: ['cotizaciones'] });
     toast({
@@ -152,30 +180,52 @@ export default function CotizacionForm({ cotizacion, onClose }) {
       return;
     }
 
-    const datos = {
-      ...formData,
-      subtotal: Number(formData.subtotal) || 0,
-      descuento: Number(formData.descuento) || 0,
-      total: Number(formData.total) || 0,
-    };
+    const datos = construirDatos();
 
     if (!estaEnLinea()) {
+      if (esNuevaVersion) {
+        toast({
+          variant: "destructive",
+          title: "Necesitas conexión",
+          description: "Para crear una nueva versión hay que estar en línea.",
+        });
+        return;
+      }
       guardarEnTelefono(datos);
       return;
     }
 
     setGuardando(true);
     try {
-      if (cotizacion?.id) {
-        await base44.entities.Cotizacion.update(cotizacion.id, datos);
-      } else {
-        await base44.entities.Cotizacion.create(datos);
+      // El número lo asigna el servidor para que sea único.
+      const resNumero = await base44.functions.invoke('generarNumeroCotizacion', {});
+      const numero = resNumero.data?.numero_cotizacion;
+      if (!numero) throw new Error("No se pudo asignar el número de cotización.");
+
+      const nueva = await base44.entities.Cotizacion.create({
+        ...datos,
+        numero_cotizacion: numero,
+        version: esNuevaVersion ? (Number(cotizacion.version) || 1) + 1 : 1,
+        cotizacion_origen_id: esNuevaVersion ? (cotizacion.cotizacion_origen_id || cotizacion.id) : undefined,
+        vigente: true,
+      });
+
+      // La versión anterior se conserva intacta, solo se marca como reemplazada.
+      if (esNuevaVersion) {
+        await base44.entities.Cotizacion.update(cotizacion.id, {
+          vigente: false,
+          reemplazada_por_id: nueva.id,
+        });
       }
+
       queryClient.invalidateQueries({ queryKey: ['cotizaciones'] });
-      toast({ title: "Cotización guardada" });
+      toast({
+        title: esNuevaVersion ? "Nueva versión guardada" : "Cotización guardada",
+        description: `Número ${numero}`,
+      });
       onClose();
     } catch (error) {
-      if (esErrorDeRed(error)) {
+      if (!esNuevaVersion && esErrorDeRed(error)) {
         guardarEnTelefono(datos);
       } else {
         toast({
@@ -192,6 +242,16 @@ export default function CotizacionForm({ cotizacion, onClose }) {
   return (
     <>
     <form onSubmit={handleSubmit} className="space-y-5">
+      {esNuevaVersion && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <History className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            Esta es una nueva versión de <strong>{numeroCotizacion(cotizacion)}</strong>. Al guardar se le asigna un
+            número nuevo y la anterior queda guardada en el historial sin cambios.
+          </p>
+        </div>
+      )}
+
       {/* Información Básica */}
       <Card className="border-gray-200">
         <CardContent className="p-4 sm:p-6 space-y-4">
@@ -200,7 +260,11 @@ export default function CotizacionForm({ cotizacion, onClose }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label className="text-sm font-semibold text-gray-700">Número de Cotización</Label>
-              <Input value={formData.numero_cotizacion} readOnly className="h-11 border-gray-300 bg-gray-50" />
+              <Input
+                value={esNuevaVersion ? "Se asigna un número nuevo al guardar" : "Se asigna al guardar"}
+                readOnly
+                className="h-11 border-gray-300 bg-gray-50 text-gray-600"
+              />
             </div>
 
             <div className="space-y-2">
@@ -270,61 +334,31 @@ export default function CotizacionForm({ cotizacion, onClose }) {
       <Card className="border-gray-200">
         <CardContent className="p-4 sm:p-6 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h3 className="font-semibold text-lg text-gray-900">Servicios</h3>
-            <Select onValueChange={handleAgregarServicio}>
-              <SelectTrigger className="h-10 w-full border-gray-300 sm:w-64">
-                <SelectValue placeholder="+ Agregar servicio" />
-              </SelectTrigger>
-              <SelectContent>
-                {servicios.map(servicio => (
-                  <SelectItem key={servicio.id} value={servicio.id}>
-                    {servicio.nombre} - ${servicio.precio_base}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div>
+              <h3 className="font-semibold text-lg text-gray-900">Servicios</h3>
+              <p className="text-xs text-gray-500">
+                Busca uno del catálogo o escribe uno nuevo; nombre, descripción y precio se pueden cambiar.
+              </p>
+            </div>
+            <ServicioSelector servicios={servicios} onSelect={agregarServicio} />
           </div>
 
           {formData.servicios.length > 0 ? (
             <div className="space-y-3">
               {formData.servicios.map((servicio, index) => (
-                <div key={index} className="rounded-lg bg-gray-50 p-3 sm:p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-gray-900 break-words">{servicio.nombre}</p>
-                      {servicio.descripcion && (
-                        <p className="mt-1 text-sm text-gray-600 break-words">{servicio.descripcion}</p>
-                      )}
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleEliminarServicio(index)}
-                      className="shrink-0 text-red-600 hover:bg-red-50 hover:text-red-700"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                  <div className="mt-2 flex items-center gap-2">
-                    <span className="text-sm text-gray-600">Precio $</span>
-                    <Input
-                      type="number"
-                      inputMode="decimal"
-                      value={servicio.precio}
-                      onChange={(e) => handleCambiarPrecio(index, e.target.value)}
-                      className="h-10 w-full text-right font-semibold sm:w-32"
-                      step="0.01"
-                      min="0"
-                    />
-                  </div>
-                </div>
+                <ServicioItem
+                  key={index}
+                  servicio={servicio}
+                  index={index}
+                  onChange={actualizarServicio}
+                  onRemove={eliminarServicio}
+                />
               ))}
             </div>
           ) : (
             <div className="py-8 text-center text-gray-500">
               <p>No hay servicios agregados</p>
-              <p className="text-sm">Selecciona servicios en el menú superior</p>
+              <p className="text-sm">Usa el botón "Agregar servicio"</p>
             </div>
           )}
         </CardContent>
@@ -337,7 +371,7 @@ export default function CotizacionForm({ cotizacion, onClose }) {
 
           <div className="flex items-center justify-between">
             <span className="text-gray-700">Subtotal:</span>
-            <span className="text-xl font-semibold text-gray-900">${(Number(formData.subtotal) || 0).toFixed(2)}</span>
+            <span className="text-xl font-semibold text-gray-900">${subtotal.toFixed(2)}</span>
           </div>
 
           <div className="flex items-center justify-between gap-4">
@@ -348,11 +382,11 @@ export default function CotizacionForm({ cotizacion, onClose }) {
                 type="number"
                 inputMode="decimal"
                 value={formData.descuento}
-                onChange={(e) => handleCambiarDescuento(e.target.value)}
+                onChange={(e) => handleChange('descuento', e.target.value)}
                 className="h-10 w-28 text-right"
                 step="0.01"
                 min="0"
-                max={formData.subtotal}
+                max={subtotal}
               />
             </div>
           </div>
@@ -361,7 +395,7 @@ export default function CotizacionForm({ cotizacion, onClose }) {
             <div className="flex items-center justify-between">
               <span className="text-lg font-bold text-gray-900">Total:</span>
               <span className="text-2xl sm:text-3xl font-bold text-[#E31E24]">
-                ${(Number(formData.total) || 0).toFixed(2)}
+                ${total.toFixed(2)}
               </span>
             </div>
           </div>

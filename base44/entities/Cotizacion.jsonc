@@ -4,7 +4,7 @@
   "properties": {
     "numero_cotizacion": {
       "type": "string",
-      "description": "N\u00famero \u00fanico de cotizaci\u00f3n"
+      "description": "N\u00famero \u00fanico de cotizaci\u00f3n, asignado por el servidor al guardar"
     },
     "cliente_id": {
       "type": "string",
@@ -33,7 +33,7 @@
           }
         }
       },
-      "description": "Lista de servicios cotizados"
+      "description": "Lista de servicios cotizados (del cat\u00e1logo o escritos a mano)"
     },
     "subtotal": {
       "type": "number",
@@ -58,6 +58,24 @@
       ],
       "default": "Pendiente",
       "description": "Estado de la cotizaci\u00f3n"
+    },
+    "version": {
+      "type": "number",
+      "default": 1,
+      "description": "Versi\u00f3n de la cotizaci\u00f3n dentro de su serie; cada correcci\u00f3n crea una versi\u00f3n nueva"
+    },
+    "cotizacion_origen_id": {
+      "type": "string",
+      "description": "ID de la primera cotizaci\u00f3n de esta serie"
+    },
+    "reemplazada_por_id": {
+      "type": "string",
+      "description": "ID de la versi\u00f3n que reemplaz\u00f3 a esta cotizaci\u00f3n"
+    },
+    "vigente": {
+      "type": "boolean",
+      "default": true,
+      "description": "La versi\u00f3n vigente es la que se usa; las anteriores quedan guardadas en el historial"
     },
     "fecha_aprobacion": {
       "type": "string",

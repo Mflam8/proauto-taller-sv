@@ -105,12 +105,20 @@ export const esErrorDeRed = (error) => {
 
 async function ejecutarOperacion(op) {
   if (op.tipo === "cotizacion-crear") {
+    const datos = { ...op.datos };
+    // Las cotizaciones guardadas sin internet llevan un número provisional:
+    // al sincronizar se les asigna el número definitivo del servidor.
+    if (!datos.numero_cotizacion || String(datos.numero_cotizacion).startsWith("COT-TEMP")) {
+      const res = await base44.functions.invoke("generarNumeroCotizacion", {});
+      if (!res.data?.numero_cotizacion) throw new Error("No se pudo asignar el número de cotización.");
+      datos.numero_cotizacion = res.data.numero_cotizacion;
+    }
     // Evita duplicados si el registro ya llegó al servidor en un intento anterior.
     const existentes = await base44.entities.Cotizacion.filter({
-      numero_cotizacion: op.datos.numero_cotizacion,
+      numero_cotizacion: datos.numero_cotizacion,
     });
     if (existentes.length) return;
-    await base44.entities.Cotizacion.create(op.datos);
+    await base44.entities.Cotizacion.create(datos);
     return;
   }
   if (op.tipo === "cotizacion-actualizar") {

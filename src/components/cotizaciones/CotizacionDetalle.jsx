@@ -4,14 +4,33 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { User, Car, FileText, Calendar, CheckCircle, XCircle, Mail } from "lucide-react";
+import { User, Car, FileText, Calendar, CheckCircle, XCircle, Mail, Download, Loader2, RefreshCw, History } from "lucide-react";
 import EnviarDocumentoDialog from "@/components/correo/EnviarDocumentoDialog";
 import { payloadCotizacion, numeroCotizacion } from "@/lib/documentosCorreo";
 import { cargarConCache } from "@/lib/offline";
+import { descargarCotizacionPDF } from "@/lib/descargarPdf";
+import { useToast } from "@/components/ui/use-toast";
 
-export default function CotizacionDetalle({ cotizacion }) {
+export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const [showEnviar, setShowEnviar] = useState(false);
+  const [descargando, setDescargando] = useState(false);
+
+  const handleDescargar = async () => {
+    setDescargando(true);
+    try {
+      await descargarCotizacionPDF(cotizacion);
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "No se pudo descargar el PDF",
+        description: error.message || "Vuelve a intentarlo.",
+      });
+    } finally {
+      setDescargando(false);
+    }
+  };
 
   const { data: cliente } = useQuery({
     queryKey: ['cliente', cotizacion.cliente_id],
@@ -85,12 +104,32 @@ export default function CotizacionDetalle({ cotizacion }) {
           </h2>
           <p className="text-gray-600">
             Creada: {new Date(cotizacion.created_date).toLocaleDateString()}
+            {Number(cotizacion.version) > 1 ? ` · Versión ${cotizacion.version}` : ""}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge className={`${getEstadoColor(cotizacion.estado)} text-base px-3 py-1.5`}>
             {cotizacion.estado}
           </Badge>
+          <Button
+            onClick={handleDescargar}
+            disabled={descargando || cotizacion._pendiente}
+            variant="outline"
+            className="gap-2 border-gray-300"
+          >
+            {descargando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            Descargar PDF
+          </Button>
+          {onNuevaVersion && cotizacion.vigente !== false && (
+            <Button
+              onClick={() => onNuevaVersion(cotizacion)}
+              variant="outline"
+              className="gap-2 border-gray-300"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Nueva versión
+            </Button>
+          )}
           <Button
             onClick={() => setShowEnviar(true)}
             disabled={cotizacion._pendiente}
@@ -101,6 +140,13 @@ export default function CotizacionDetalle({ cotizacion }) {
           </Button>
         </div>
       </div>
+
+      {cotizacion.vigente === false && (
+        <div className="flex items-start gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
+          <History className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>Esta versión fue reemplazada por una más reciente y se conserva como historial.</p>
+        </div>
+      )}
 
       {/* Información del Cliente y Vehículo */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -245,7 +291,7 @@ export default function CotizacionDetalle({ cotizacion }) {
       )}
 
       {/* Acciones */}
-      {cotizacion.estado === 'Pendiente' && (
+      {cotizacion.estado === 'Pendiente' && cotizacion.vigente !== false && (
         <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:gap-3">
           <Button
             onClick={() => handleAprobar('Digital')}

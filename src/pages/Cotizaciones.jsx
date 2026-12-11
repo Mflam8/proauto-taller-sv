@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { FileText, Search, Plus, Edit, Eye, CheckCircle, XCircle, Clock, Mail } from "lucide-react";
+import { FileText, Search, Plus, Eye, CheckCircle, XCircle, Clock, Mail, Download, Loader2, RefreshCw, History } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import CotizacionForm from "../components/cotizaciones/CotizacionForm.jsx";
 import CotizacionDetalle from "../components/cotizaciones/CotizacionDetalle.jsx";
@@ -15,14 +15,19 @@ import EnviarDocumentoDialog from "@/components/correo/EnviarDocumentoDialog";
 import { payloadCotizacion, numeroCotizacion } from "@/lib/documentosCorreo";
 import { cargarConCache, cotizacionesPendientes } from "@/lib/offline";
 import { useCola } from "@/hooks/useOffline";
+import { descargarCotizacionPDF } from "@/lib/descargarPdf";
+import { useToast } from "@/components/ui/use-toast";
 
 export default function Cotizaciones() {
+  const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [filterEstado, setFilterEstado] = useState("all");
+  const [mostrarHistorial, setMostrarHistorial] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingCotizacion, setEditingCotizacion] = useState(null);
   const [selectedCotizacion, setSelectedCotizacion] = useState(null);
   const [cotizacionParaCorreo, setCotizacionParaCorreo] = useState(null);
+  const [descargandoId, setDescargandoId] = useState(null);
   const queryClient = useQueryClient();
 
   const { data: cotizaciones = [], isLoading } = useQuery({
@@ -80,13 +85,34 @@ export default function Cotizaciones() {
       getVehiculoInfo(cotizacion.vehiculo_id).toLowerCase().includes(searchTerm.toLowerCase());
     
     const matchesEstado = filterEstado === "all" || cotizacion.estado === filterEstado;
-    
-    return matchesSearch && matchesEstado;
+
+    // El historial muestra las versiones reemplazadas; por defecto solo las vigentes.
+    const esVigente = cotizacion.vigente !== false;
+    const matchesHistorial = mostrarHistorial ? true : esVigente;
+
+    return matchesSearch && matchesEstado && matchesHistorial;
   });
 
-  const handleEdit = (cotizacion) => {
+  // Las cotizaciones emitidas no se editan: cualquier cambio genera una versión nueva.
+  const handleNuevaVersion = (cotizacion) => {
+    setSelectedCotizacion(null);
     setEditingCotizacion(cotizacion);
     setShowForm(true);
+  };
+
+  const handleDescargar = async (cotizacion) => {
+    setDescargandoId(cotizacion.id);
+    try {
+      await descargarCotizacionPDF(cotizacion);
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "No se pudo descargar el PDF",
+        description: error.message || "Vuelve a intentarlo.",
+      });
+    } finally {
+      setDescargandoId(null);
+    }
   };
 
   const handleCloseForm = () => {
@@ -110,11 +136,13 @@ export default function Cotizaciones() {
     return configs[estado] || configs['Pendiente'];
   };
 
+  // Los totales cuentan solo la versión vigente de cada cotización.
+  const cotizacionesVigentes = todasLasCotizaciones.filter(c => c.vigente !== false);
   const estadisticas = {
-    total: todasLasCotizaciones.length,
-    pendientes: todasLasCotizaciones.filter(c => c.estado === 'Pendiente').length,
-    aprobadas: todasLasCotizaciones.filter(c => c.estado === 'Aprobada').length,
-    montoTotal: todasLasCotizaciones.reduce((sum, c) => sum + (c.total || 0), 0)
+    total: cotizacionesVigentes.length,
+    pendientes: cotizacionesVigentes.filter(c => c.estado === 'Pendiente').length,
+    aprobadas: cotizacionesVigentes.filter(c => c.estado === 'Aprobada').length,
+    montoTotal: cotizacionesVigentes.reduce((sum, c) => sum + (c.total || 0), 0)
   };
 
   return (
@@ -203,7 +231,7 @@ export default function Cotizaciones() {
         >
           <Card className="border-0 shadow-md">
             <CardContent className="p-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                   <Input
@@ -225,6 +253,19 @@ export default function Cotizaciones() {
                     <SelectItem value="Vencida">Vencida</SelectItem>
                   </SelectContent>
                 </Select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setMostrarHistorial(v => !v)}
+                  className={
+                    mostrarHistorial
+                      ? "h-11 border-[#E31E24] bg-red-50 text-[#E31E24] hover:bg-red-100 hover:text-[#B71C1C]"
+                      : "h-11 border-gray-200 text-gray-700 hover:border-[#E31E24] hover:text-[#E31E24]"
+                  }
+                >
+                  <History className="mr-2 h-4 w-4" />
+                  {mostrarHistorial ? "Ocultar historial" : "Ver historial"}
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -259,26 +300,35 @@ export default function Cotizaciones() {
                     <Card className="border-0 shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden">
                       <div className="h-2 bg-gradient-to-r from-[#E31E24] to-[#B71C1C]"></div>
                       <CardContent className="p-6">
-                        <div className="flex items-start justify-between mb-4">
-                          <div>
-                            <h3 className="font-bold text-lg text-gray-900">
+                        <div className="flex items-start justify-between gap-2 mb-4">
+                          <div className="min-w-0">
+                            <h3 className="font-bold text-lg text-gray-900 break-words">
                               {numeroCotizacion(cotizacion)}
                             </h3>
                             <p className="text-sm text-gray-600">
                               {new Date(cotizacion.created_date).toLocaleDateString()}
+                              {Number(cotizacion.version) > 1 ? ` · v${cotizacion.version}` : ""}
                             </p>
                           </div>
-                          {cotizacion._pendiente ? (
-                            <Badge className="bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1">
-                              <Clock className="w-3 h-3" />
-                              Sin enviar
-                            </Badge>
-                          ) : (
-                            <Badge className={`${estadoBadge.color} border flex items-center gap-1`}>
-                              <EstadoIcon className="w-3 h-3" />
-                              {cotizacion.estado}
-                            </Badge>
-                          )}
+                          <div className="flex shrink-0 flex-col items-end gap-1">
+                            {cotizacion._pendiente ? (
+                              <Badge className="bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1">
+                                <Clock className="w-3 h-3" />
+                                Sin enviar
+                              </Badge>
+                            ) : (
+                              <Badge className={`${estadoBadge.color} border flex items-center gap-1`}>
+                                <EstadoIcon className="w-3 h-3" />
+                                {cotizacion.estado}
+                              </Badge>
+                            )}
+                            {cotizacion.vigente === false && (
+                              <Badge className="bg-gray-100 text-gray-700 border border-gray-200 flex items-center gap-1">
+                                <History className="w-3 h-3" />
+                                Reemplazada
+                              </Badge>
+                            )}
+                          </div>
                         </div>
 
                         <div className="space-y-3 mb-4">
@@ -318,6 +368,21 @@ export default function Cotizaciones() {
                           <Button
                             variant="outline"
                             size="sm"
+                            disabled={cotizacion._pendiente || descargandoId === cotizacion.id}
+                            onClick={() => handleDescargar(cotizacion)}
+                            title="Descargar PDF"
+                            className="border-gray-200 hover:border-[#E31E24] hover:text-[#E31E24] transition-colors"
+                          >
+                            {descargandoId === cotizacion.id ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <Download className="w-4 h-4" />
+                            )}
+                          </Button>
+
+                          <Button
+                            variant="outline"
+                            size="sm"
                             disabled={cotizacion._pendiente}
                             onClick={() => setCotizacionParaCorreo(cotizacion)}
                             title={cotizacion._pendiente ? "Primero se sincroniza la cotización" : "Enviar por correo"}
@@ -326,24 +391,26 @@ export default function Cotizaciones() {
                             <Mail className="w-4 h-4" />
                           </Button>
 
-                          {cotizacion.estado === 'Pendiente' && !cotizacion._pendiente && (
-                            <>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleEdit(cotizacion)}
-                                className="border-gray-200 hover:border-[#E31E24] hover:text-[#E31E24] transition-colors"
-                              >
-                                <Edit className="w-4 h-4" />
-                              </Button>
-                              <Button
-                                size="sm"
-                                onClick={() => handleAprobar(cotizacion.id, 'Digital')}
-                                className="bg-green-600 hover:bg-green-700 text-white"
-                              >
-                                <CheckCircle className="w-4 h-4" />
-                              </Button>
-                            </>
+                          {cotizacion.vigente !== false && !cotizacion._pendiente && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleNuevaVersion(cotizacion)}
+                              title="Crear una versión nueva (la actual queda en el historial)"
+                              className="border-gray-200 hover:border-[#E31E24] hover:text-[#E31E24] transition-colors"
+                            >
+                              <RefreshCw className="w-4 h-4" />
+                            </Button>
+                          )}
+
+                          {cotizacion.estado === 'Pendiente' && !cotizacion._pendiente && cotizacion.vigente !== false && (
+                            <Button
+                              size="sm"
+                              onClick={() => handleAprobar(cotizacion.id, 'Digital')}
+                              className="bg-green-600 hover:bg-green-700 text-white"
+                            >
+                              <CheckCircle className="w-4 h-4" />
+                            </Button>
                           )}
                         </div>
                       </CardContent>
@@ -382,7 +449,7 @@ export default function Cotizaciones() {
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold">
-              {editingCotizacion ? 'Editar Cotización' : 'Nueva Cotización'}
+              {editingCotizacion ? `Nueva versión de ${numeroCotizacion(editingCotizacion)}` : 'Nueva Cotización'}
             </DialogTitle>
           </DialogHeader>
           <CotizacionForm cotizacion={editingCotizacion} onClose={handleCloseForm} />
@@ -395,7 +462,9 @@ export default function Cotizaciones() {
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold">Detalle de Cotización</DialogTitle>
           </DialogHeader>
-          {selectedCotizacion && <CotizacionDetalle cotizacion={selectedCotizacion} />}
+          {selectedCotizacion && (
+            <CotizacionDetalle cotizacion={selectedCotizacion} onNuevaVersion={handleNuevaVersion} />
+          )}
         </DialogContent>
       </Dialog>
 
