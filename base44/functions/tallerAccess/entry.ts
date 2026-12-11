@@ -105,6 +105,7 @@ export function enforceWrite(actor, entity, operation, data, old, scope) {
   if (operation === "delete" && entity !== "TrabajoExpediente") fail();
   const keys = Object.keys(data);
   if (p === "admin") {
+    if (entity === "Proveedor") return;
     if (entity === "Empleado") {
       needCap(actor, "gestionar_empleados");
       if (operation === "create" && data.perfil_acceso === "admin") fail("Solo la gerencia puede asignar el perfil Admin.");
