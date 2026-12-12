@@ -1,6 +1,6 @@
 import { base44 } from "@/api/base44Client";
 
-export async function aprobarCotizacionConExpediente(cotizacion, metodo) {
+export async function aprobarCotizacionConExpediente(cotizacion) {
   const existentes = await base44.entities.Expediente.filter({ cotizacion_id: cotizacion.id });
   const fechaAprobacion = new Date().toISOString();
   let expediente = existentes[0];
@@ -26,7 +26,6 @@ export async function aprobarCotizacionConExpediente(cotizacion, metodo) {
   await base44.entities.Cotizacion.update(cotizacion.id, {
     estado: "Aprobada",
     fecha_aprobacion: fechaAprobacion,
-    metodo_aprobacion: metodo,
   });
 
   return expediente;

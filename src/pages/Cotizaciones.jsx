@@ -61,7 +61,7 @@ export default function Cotizaciones() {
   const todasLasCotizaciones = [...pendientes, ...cotizaciones];
 
   const aprobarMutation = useMutation({
-    mutationFn: ({ cotizacion, metodo }) => aprobarCotizacionConExpediente(cotizacion, metodo),
+    mutationFn: (cotizacion) => aprobarCotizacionConExpediente(cotizacion),
     onSuccess: (expediente) => {
       queryClient.invalidateQueries({ queryKey: ['cotizaciones'] });
       queryClient.invalidateQueries({ queryKey: ['expedientes'] });
@@ -126,9 +126,9 @@ export default function Cotizaciones() {
     setEditingCotizacion(null);
   };
 
-  const handleAprobar = (cotizacion, metodo) => {
-    if (window.confirm(`¿Aprobar esta cotización por ${metodo} y abrir su expediente?`)) {
-      aprobarMutation.mutate({ cotizacion, metodo });
+  const handleAprobar = (cotizacion) => {
+    if (window.confirm("¿Aprobar esta cotización y abrir su expediente?")) {
+      aprobarMutation.mutate(cotizacion);
     }
   };
 
@@ -412,8 +412,10 @@ export default function Cotizaciones() {
                           {cotizacion.estado === 'Pendiente' && !cotizacion._pendiente && cotizacion.vigente !== false && (
                             <Button
                               size="sm"
-                              onClick={() => handleAprobar(cotizacion, 'Digital')}
+                              onClick={() => handleAprobar(cotizacion)}
                               disabled={aprobarMutation.isPending}
+                              title="Aprobar cotización"
+                              aria-label="Aprobar cotización"
                               className="bg-green-600 hover:bg-green-700 text-white"
                             >
                               <CheckCircle className="w-4 h-4" />

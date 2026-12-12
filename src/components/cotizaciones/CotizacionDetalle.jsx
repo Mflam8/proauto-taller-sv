@@ -56,7 +56,7 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
   });
 
   const aprobarMutation = useMutation({
-    mutationFn: (metodo) => aprobarCotizacionConExpediente(cotizacion, metodo),
+    mutationFn: () => aprobarCotizacionConExpediente(cotizacion),
     onSuccess: (expediente) => {
       queryClient.invalidateQueries({ queryKey: ['cotizaciones'] });
       queryClient.invalidateQueries({ queryKey: ['expedientes'] });
@@ -78,9 +78,9 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
     },
   });
 
-  const handleAprobar = (metodo) => {
-    if (window.confirm(`¿Aprobar esta cotización por ${metodo} y abrir su expediente?`)) {
-      aprobarMutation.mutate(metodo);
+  const handleAprobar = () => {
+    if (window.confirm("¿Aprobar esta cotización y abrir su expediente?")) {
+      aprobarMutation.mutate();
     }
   };
 
@@ -276,9 +276,6 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
               <p className="text-gray-600">
                 {new Date(cotizacion.fecha_aprobacion).toLocaleDateString("es-SV", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/El_Salvador" })}
               </p>
-              <p className="text-sm text-gray-600 mt-1">
-                Método: {cotizacion.metodo_aprobacion}
-              </p>
             </CardContent>
           </Card>
         )}
@@ -300,20 +297,12 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
       {cotizacion.estado === 'Pendiente' && cotizacion.vigente !== false && (
         <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:gap-3">
           <Button
-            onClick={() => handleAprobar('Digital')}
+            onClick={handleAprobar}
             className="flex-1 bg-green-600 hover:bg-green-700 text-white"
             disabled={aprobarMutation.isPending}
           >
             <CheckCircle className="w-5 h-5 mr-2" />
-            Aprobar Digital
-          </Button>
-          <Button
-            onClick={() => handleAprobar('Física')}
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
-            disabled={aprobarMutation.isPending}
-          >
-            <CheckCircle className="w-5 h-5 mr-2" />
-            Aprobar Física
+            Aprobar cotización
           </Button>
           <Button
             onClick={handleRechazar}
