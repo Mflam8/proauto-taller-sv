@@ -137,15 +137,29 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
     semana_caja_inicio: lunesDeSemana(f.forma_pago === "Contado" ? valor : f.semana_caja_inicio),
   }));
 
-  const validar = () => {
+  const erroresValidacion = () => {
+    const errores = [];
     const monto = form.categoria === "Repuestos" ? totalFactura : Number(form.monto);
-    if (!form.concepto.trim() || !Number.isFinite(monto) || monto <= 0 || !form.fecha_compra || !form.forma_pago) return false;
-    if (form.categoria === "Repuestos" && (Number(form.iva_monto) < 0 || Number(form.otros_cargos_monto) < 0 || Number(form.descuento_monto) < 0 || Number(form.descuento_monto) > subtotalRepuestos + Number(form.otros_cargos_monto || 0) || !form.proveedor_id || !form.cliente_id || !form.vehiculo_id || !form.expediente_id || !form.detalles_repuestos?.length || form.detalles_repuestos.some((d) => !d.trabajo_id || !Number(d.cantidad) || Number(d.cantidad) <= 0 || !Number(d.costo_total) || Number(d.costo_total) <= 0))) return false;
-    if (form.forma_pago === "Contado" && (!form.fecha_pago || !form.metodo_pago || !form.origen_fondos)) return false;
-    if (form.forma_pago === "Crédito" && !form.fecha_vencimiento) return false;
-    if (form.metodo_pago === "Efectivo" && form.origen_fondos === "Efectivo cobrado en caja" && !form.semana_caja_inicio) return false;
-    return true;
+    if (!form.concepto.trim()) errores.push("Concepto de factura");
+    if (!Number.isFinite(monto) || monto <= 0) errores.push(form.categoria === "Repuestos" ? "costo total mayor que $0" : "monto mayor que $0");
+    if (!form.fecha_compra) errores.push("fecha de compra");
+    if (!form.forma_pago) errores.push("forma de compra");
+    if (form.categoria === "Repuestos") {
+      if (Number(form.iva_monto) < 0 || Number(form.otros_cargos_monto) < 0 || Number(form.descuento_monto) < 0) errores.push("IVA, cargos y descuento no pueden ser negativos");
+      if (Number(form.descuento_monto) > subtotalRepuestos + Number(form.otros_cargos_monto || 0)) errores.push("descuento dentro del subtotal y cargos");
+      if (!form.proveedor_id) errores.push("proveedor");
+      if (!form.cliente_id) errores.push("cliente");
+      if (!form.vehiculo_id) errores.push("vehículo");
+      if (!form.expediente_id) errores.push("expediente");
+      if (!form.detalles_repuestos?.length) errores.push("agregar al menos un repuesto del trabajo");
+      else if (form.detalles_repuestos.some((d) => !d.trabajo_id || !Number(d.cantidad) || Number(d.cantidad) <= 0 || !Number(d.costo_total) || Number(d.costo_total) <= 0)) errores.push("cantidad y costo mayores que $0 en cada repuesto");
+    }
+    if (form.forma_pago === "Contado" && (!form.fecha_pago || !form.metodo_pago || !form.origen_fondos)) errores.push("fecha, medio y origen del pago de contado");
+    if (form.forma_pago === "Crédito" && !form.fecha_vencimiento) errores.push("fecha de vencimiento del crédito");
+    if (form.metodo_pago === "Efectivo" && form.origen_fondos === "Efectivo cobrado en caja" && !form.semana_caja_inicio) errores.push("semana de caja que aportó el efectivo");
+    return errores;
   };
+  const validar = () => erroresValidacion().length === 0;
 
   const guardar = async () => {
     if (!validar()) return;
@@ -437,6 +451,11 @@ export default function GastoForm({ open, onClose, gasto, onSaved, initialData =
             <Label>Notas</Label>
             <Textarea rows={2} value={form.notas} onChange={(e) => set("notas", e.target.value)} />
           </div>
+          {!validar() && (
+            <p className="text-xs text-amber-700" role="status">
+              Para habilitar el guardado, completa: {erroresValidacion().join("; ")}.
+            </p>
+          )}
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="outline" onClick={onClose} disabled={guardando}>Cancelar</Button>
             <Button onClick={guardar} disabled={!validar() || guardando}>
