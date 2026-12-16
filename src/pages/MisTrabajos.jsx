@@ -5,6 +5,8 @@ import { base44 } from "@/api/base44Client";
 import { AlertTriangle, Search, Wrench } from "lucide-react";
 import TarjetaExpedienteTecnico from "@/components/tecnico/TarjetaExpedienteTecnico";
 
+import RecibirCarroVistaPrevia from "@/components/tecnico/RecibirCarroVistaPrevia";
+
 const FILTROS = [
   { id: "activos", label: "Por hacer" },
   { id: "todos", label: "Todos" },
@@ -136,6 +138,8 @@ export default function MisTrabajos() {
           </p>
         )}
       </header>
+
+      <RecibirCarroVistaPrevia />
 
       <div className="space-y-3">
         <label className="relative block">
