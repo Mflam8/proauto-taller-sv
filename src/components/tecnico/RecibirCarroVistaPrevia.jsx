@@ -1,0 +1,124 @@
+import React, { useRef, useState } from "react";
+import { Camera, Car, ChevronRight, CircleCheck } from "lucide-react";
+
+const campos = [
+  ["placa", "Placa", "text", "PRUEBA-001", 18],
+  ["nombre", "Nombre de quien deja el carro", "text", "Persona de prueba", 100],
+  ["telefono", "Teléfono de contacto", "tel", "0000-0000", 25],
+];
+const input = "min-h-12 w-full rounded-xl border border-gray-300 bg-white px-3 text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-700";
+const boton = "min-h-12 w-full rounded-xl bg-red-800 px-4 py-2.5 text-base font-bold text-white hover:bg-red-900";
+const obtenerDatos = (form) => Object.fromEntries(
+  [...new FormData(form)].filter(([, v]) => typeof v === "string").map(([k, v]) => [k, v.trim()])
+);
+const validar = ({ placa, nombre, telefono }) => {
+  if (!placa || placa.replace(/[^a-z0-9]/gi, "").length < 2) return ["placa", "Escribí una placa válida."];
+  if (!nombre) return ["nombre", "Anotá quién dejó el carro."];
+  if (!telefono || !/^\+?[\d().\s-]+$/.test(telefono) || !/^\d{8,15}$/.test(telefono.replace(/\D/g, ""))) {
+    return ["telefono", "Escribí un teléfono de 8 a 15 dígitos."];
+  }
+  return null;
+};
+
+export default function RecibirCarroVistaPrevia() {
+  const [vista, setVista] = useState("inicio");
+  const [error, setError] = useState(null);
+  const [placa, setPlaca] = useState("");
+  const [fotos, setFotos] = useState(0);
+  const abrir = useRef(null);
+
+  function guardar(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const datos = obtenerDatos(form);
+    const fallo = validar(datos);
+    if (fallo) {
+      setError(fallo);
+      form.elements.namedItem(fallo[0])?.focus();
+      return;
+    }
+    setPlaca(datos.placa.toUpperCase());
+    setError(null);
+    setVista("recibido");
+  }
+
+  const cerrar = () => {
+    setVista("inicio");
+    setPlaca("");
+    setFotos(0);
+    setError(null);
+    requestAnimationFrame(() => abrir.current?.focus());
+  };
+
+  if (vista === "inicio") return (
+    <button ref={abrir} type="button" onClick={() => setVista("formulario")}
+      className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-red-800 px-4 py-3 text-left text-white shadow-sm hover:bg-red-900">
+      <Car className="h-6 w-6 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg font-bold leading-tight">Recibir carro</span>
+        <span className="block text-sm text-red-100">Vista previa · usá datos inventados</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+    </button>
+  );
+
+  return (
+    <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6" aria-label="Recepción de vehículo">
+      <p className="mb-2 text-xs font-bold uppercase tracking-wider text-red-800">Vista previa · no guarda en el taller</p>
+      {vista === "recibido" ? (
+        <>
+          <div role="status" className="space-y-2">
+            <p className="flex items-center gap-2 text-xl font-bold text-gray-950">
+              <CircleCheck className="h-6 w-6 text-green-700" aria-hidden="true" /> Carro recibido
+            </p>
+            <p className="break-words text-2xl font-extrabold text-gray-950">{placa}</p>
+            <p className="inline-block rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-950">Cliente por confirmar</p>
+            <p className="text-sm text-gray-700">Así lo dejaría la app hasta que oficina vincule al cliente. En esta vista no se creó una ficha real.</p>
+          </div>
+          <button type="button" className={`${boton} mt-4`} onClick={cerrar}>Volver</button>
+        </>
+      ) : (
+        <form noValidate onSubmit={guardar} className="space-y-4">
+          <div>
+            <h2 className="text-2xl font-extrabold text-gray-950">Recibir carro</h2>
+            <p className="text-sm text-gray-700">Anotá quién lo deja. No necesitás crear primero al cliente.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {campos.map(([id, label, tipo, ejemplo, max]) => (
+              <label key={id} className="min-w-0 space-y-1 text-sm font-semibold text-gray-900">
+                <span className="block">{label} *</span>
+                <input name={id} type={tipo} required maxLength={max} placeholder={ejemplo} autoComplete="off"
+                  aria-invalid={error?.[0] === id || undefined} aria-describedby={error?.[0] === id ? "recepcion-error" : undefined} className={input} />
+              </label>
+            ))}
+            <label className="min-w-0 space-y-1 text-sm font-semibold text-gray-900">
+              <span className="block">Kilometraje o millaje</span>
+              <div className="flex gap-2">
+                <input name="odometro" inputMode="numeric" maxLength={10} aria-label="Lectura del odómetro" className={`${input} min-w-0`} />
+                <select name="unidad" aria-label="Unidad del odómetro" className={`${input} w-24 shrink-0`}><option>km</option><option>millas</option></select>
+              </div>
+            </label>
+          </div>
+          <label className="block space-y-1 text-sm font-semibold text-gray-900">
+            <span className="block">¿Qué dijo el cliente?</span>
+            <textarea name="motivo" rows={2} maxLength={500} className={`${input} py-2`} placeholder="Ej. Vibra cuando freno" />
+          </label>
+          <label className="block space-y-1 text-sm font-semibold text-gray-900">
+            <span className="block">Daños que ya trae</span>
+            <textarea name="danos" rows={2} maxLength={500} className={`${input} py-2`} placeholder="Ej. Rayón en la puerta derecha" />
+          </label>
+          <label className="flex min-h-12 flex-wrap items-center gap-2 rounded-xl border border-gray-300 p-3 text-sm text-gray-900">
+            <Camera className="h-5 w-5 shrink-0 text-red-800" aria-hidden="true" />
+            <span className="font-semibold">Fotos (opcional)</span>
+            <input type="file" accept="image/*" multiple onChange={(e) => setFotos(e.target.files?.length || 0)}
+              className="w-full min-w-0 text-sm file:mr-2 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2" />
+            {fotos > 0 && <span role="status">{fotos} seleccionadas · no se suben</span>}
+          </label>
+          {error && <p id="recepcion-error" role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-900">{error[1]}</p>}
+          <button type="submit" className={boton}>Guardar recepción</button>
+          <button type="button" className="min-h-11 w-full rounded-xl border border-gray-300 text-sm font-semibold text-gray-700" onClick={cerrar}>Cancelar</button>
+        </form>
+      )}
+    </section>
+  );
+}
