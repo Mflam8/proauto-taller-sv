@@ -2,7 +2,6 @@ import React, { useRef, useState } from "react";
 import { Camera, Car, ChevronRight, CircleCheck } from "lucide-react";
 
 const campos = [
-  ["placa", "Placa", "text", "PRUEBA-001", 18],
   ["nombre", "Nombre de quien deja el carro", "text", "Persona de prueba", 100],
   ["telefono", "Teléfono de contacto", "tel", "0000-0000", 25],
 ];
@@ -11,8 +10,19 @@ const boton = "min-h-12 w-full rounded-xl bg-red-800 px-4 py-2.5 text-base font-
 const obtenerDatos = (form) => Object.fromEntries(
   [...new FormData(form)].filter(([, v]) => typeof v === "string").map(([k, v]) => [k, v.trim()])
 );
-const validar = ({ placa, nombre, telefono }) => {
-  if (!placa || placa.replace(/[^a-z0-9]/gi, "").length < 2) return ["placa", "Escribí una placa válida."];
+const normalizarPlaca = (placa) => placa.toUpperCase().replace(/[\s-]/g, "");
+const inventados = {
+  PRUEBA001: { tieneExpediente: true, vehiculo: "Toyota RAV4 · ejemplo", expediente: "EXP-PRUEBA-001" },
+  PRUEBA002: { tieneExpediente: false, vehiculo: "Honda Civic · ejemplo" },
+};
+const buscarPlaca = (placa, ingresos = {}) => {
+  const clave = normalizarPlaca(placa);
+  if (!/^[A-Z0-9]{2,18}$/.test(clave)) return { estado: "error" };
+  const existe = Object.hasOwn(ingresos, clave) ? ingresos[clave] : inventados[clave];
+  return { ...existe, estado: existe?.tieneExpediente ? "activo" : existe ? "historial" : "nuevo" };
+};
+
+const validar = ({ nombre, telefono }) => {
   if (!nombre) return ["nombre", "Anotá quién dejó el carro."];
   if (!telefono || !/^\+?[\d().\s-]+$/.test(telefono) || !/^\d{8,15}$/.test(telefono.replace(/\D/g, ""))) {
     return ["telefono", "Escribí un teléfono de 8 a 15 dígitos."];
@@ -24,8 +34,25 @@ export default function RecibirCarroVistaPrevia() {
   const [vista, setVista] = useState("inicio");
   const [error, setError] = useState(null);
   const [placa, setPlaca] = useState("");
+  const [resultado, setResultado] = useState(null);
+  const [ingresos, setIngresos] = useState({});
   const [fotos, setFotos] = useState(0);
   const abrir = useRef(null);
+
+  function buscar(e) {
+    e.preventDefault();
+    const placaBuscada = obtenerDatos(e.currentTarget).placa;
+    const encontrado = buscarPlaca(placaBuscada, ingresos);
+    if (encontrado.estado === "error") {
+      setError(["placa", "Escribí la placa. Podés usar letras, números, espacios o guiones."]);
+      e.currentTarget.elements.namedItem("placa")?.focus();
+      return;
+    }
+    setPlaca(placaBuscada.toUpperCase());
+    setResultado(encontrado);
+    setError(null);
+    setVista("resultado");
+  }
 
   function guardar(e) {
     e.preventDefault();
@@ -37,7 +64,10 @@ export default function RecibirCarroVistaPrevia() {
       form.elements.namedItem(fallo[0])?.focus();
       return;
     }
-    setPlaca(datos.placa.toUpperCase());
+    if (!resultado || resultado.estado === "activo") return;
+    setIngresos((actual) => ({ ...actual, [normalizarPlaca(placa)]: {
+      tieneExpediente: true, vehiculo: resultado.vehiculo || "Carro de prueba", expediente: "Recepción de esta prueba",
+    } }));
     setError(null);
     setVista("recibido");
   }
@@ -45,13 +75,14 @@ export default function RecibirCarroVistaPrevia() {
   const cerrar = () => {
     setVista("inicio");
     setPlaca("");
+    setResultado(null);
     setFotos(0);
     setError(null);
     requestAnimationFrame(() => abrir.current?.focus());
   };
 
   if (vista === "inicio") return (
-    <button ref={abrir} type="button" onClick={() => setVista("formulario")}
+    <button ref={abrir} type="button" onClick={() => setVista("buscar")}
       className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-red-800 px-4 py-3 text-left text-white shadow-sm hover:bg-red-900">
       <Car className="h-6 w-6 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1">
@@ -65,7 +96,43 @@ export default function RecibirCarroVistaPrevia() {
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6" aria-label="Recepción de vehículo">
       <p className="mb-2 text-xs font-bold uppercase tracking-wider text-red-800">Vista previa · no guarda en el taller</p>
-      {vista === "recibido" ? (
+      {vista === "buscar" ? (
+        <form noValidate onSubmit={buscar} className="space-y-3">
+          <h2 className="text-2xl font-extrabold text-gray-950">Buscá la placa</h2>
+          <p className="text-sm text-gray-700">Primero revisá si el carro ya está en el taller o si ha venido antes.</p>
+          <label className="block space-y-1 text-sm font-semibold text-gray-900">
+            <span className="block">Placa</span>
+            <input name="placa" defaultValue={placa} autoCapitalize="characters" autoComplete="off" spellCheck={false}
+              aria-invalid={!!error || undefined} aria-describedby={error ? "recepcion-placa-error" : undefined}
+              placeholder="Ej. PRUEBA-001" maxLength={24} className={input} />
+          </label>
+          {error && <p id="recepcion-placa-error" role="alert" className="text-sm font-semibold text-red-900">{error[1]}</p>}
+          <button type="submit" className={boton}>Buscar placa</button>
+          <p className="text-sm text-gray-700">Para probar: PRUEBA-001 está en el taller; PRUEBA-002 ya vino antes; PRUEBA-003 es nuevo.</p>
+          <button type="button" className="min-h-11 text-sm font-semibold text-gray-700" onClick={cerrar}>Cancelar</button>
+        </form>
+      ) : vista === "resultado" ? (
+        <div className="space-y-3">
+          <h2 className="break-words text-2xl font-extrabold text-gray-950">{placa}</h2>
+          <div role="status">
+            <p className="font-bold text-gray-950">{resultado.estado === "activo" ? "Este carro ya está en el taller" : resultado.estado === "historial" ? "Este carro ya está registrado" : "No encontramos esta placa"}</p>
+            <p className="text-sm text-gray-700">{resultado.estado === "activo" ? "Abrí la ficha existente. No hace falta recibirlo de nuevo." : resultado.estado === "historial" ? "Usá el mismo vehículo para registrar esta visita sin perder su historial." : "Continuá para recibir este carro por primera vez."}</p>
+            {resultado.vehiculo && <p className="mt-1 text-sm font-semibold text-gray-800">{resultado.vehiculo}</p>}
+          </div>
+          <button type="button" className={boton}
+            onClick={() => { setError(null); setVista(resultado.estado === "activo" ? "existente" : "formulario"); }}>
+            {resultado.estado === "activo" ? "Ver expediente abierto" : resultado.estado === "historial" ? "Registrar nueva visita" : "Recibir carro nuevo"}
+          </button>
+          <button type="button" className="min-h-11 text-sm font-semibold text-gray-700" onClick={() => setVista("buscar")}>Buscar otra placa</button>
+        </div>
+      ) : vista === "existente" ? (
+        <div className="space-y-3">
+          <h2 className="break-words text-2xl font-extrabold text-gray-950">{placa}</h2>
+          <p className="text-sm font-semibold text-gray-800">Expediente abierto · {resultado.expediente}</p>
+          <p className="text-sm text-gray-700">Esta es una ficha inventada. No se creó otro expediente.</p>
+          <button type="button" className={boton} onClick={() => setVista("buscar")}>Buscar otra placa</button>
+        </div>
+      ) : vista === "recibido" ? (
         <>
           <div role="status" className="space-y-2">
             <p className="flex items-center gap-2 text-xl font-bold text-gray-950">
@@ -80,7 +147,9 @@ export default function RecibirCarroVistaPrevia() {
       ) : (
         <form noValidate onSubmit={guardar} className="space-y-4">
           <div>
-            <h2 className="text-2xl font-extrabold text-gray-950">Recibir carro</h2>
+            <h2 className="text-2xl font-extrabold text-gray-950">{resultado.estado === "historial" ? "Registrar nueva visita" : "Recibir carro nuevo"}</h2>
+            <p className="break-words text-lg font-bold text-gray-950">{placa}</p>
+            {resultado.vehiculo && <p className="text-sm font-semibold text-gray-800">{resultado.vehiculo}</p>}
             <p className="text-sm text-gray-700">Anotá quién lo deja. No necesitás crear primero al cliente.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
