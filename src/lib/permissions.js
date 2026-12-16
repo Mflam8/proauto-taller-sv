@@ -120,7 +120,7 @@ export const puedeVerPagina = (user, pageName) => {
 };
 
 export const paginaInicio = (user) =>
-  esAdmin(user) && puede(user, "ver_dashboard") ? "/Dashboard" : "/MiTaller";
+  esTecnico(user) ? "/MisTrabajos" : esAdmin(user) && puede(user, "ver_dashboard") ? "/Dashboard" : "/MiTaller";
 
 // Vista previa de perfiles (solo Super Admin): cambia lo que se ve en pantalla sin cambiar permisos reales.
 const CLAVE_SIMULACION = "proauto_simular_perfil";
