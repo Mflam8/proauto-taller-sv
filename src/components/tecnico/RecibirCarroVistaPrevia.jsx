@@ -91,13 +91,19 @@ export default function RecibirCarroVistaPrevia() {
                   aria-invalid={error?.[0] === id || undefined} aria-describedby={error?.[0] === id ? "recepcion-error" : undefined} className={input} />
               </label>
             ))}
-            <label className="min-w-0 space-y-1 text-sm font-semibold text-gray-900">
-              <span className="block">Kilometraje o millaje</span>
-              <div className="flex gap-2">
-                <input name="odometro" inputMode="numeric" maxLength={10} aria-label="Lectura del odómetro" className={`${input} min-w-0`} />
-                <select name="unidad" aria-label="Unidad del odómetro" className={`${input} w-24 shrink-0`}><option>km</option><option>millas</option></select>
+            <fieldset className="col-span-full min-w-0 space-y-2 text-gray-900">
+              <legend className="text-sm font-semibold">Kilometraje o millaje</legend>
+              <input name="odometro" inputMode="numeric" maxLength={10} aria-label="Lectura del odómetro"
+                placeholder="Ej. 62919" className={`${input} min-h-14 min-w-0 text-lg`} />
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Unidad del odómetro">
+                {["km", "millas"].map((unidad) => (
+                  <label key={unidad} className="min-w-0 cursor-pointer">
+                    <input type="radio" name="unidad" value={unidad} defaultChecked={unidad === "km"} className="peer sr-only" />
+                    <span className="flex min-h-12 items-center justify-center rounded-xl border border-gray-300 px-2 text-base font-semibold peer-checked:border-red-800 peer-checked:bg-red-50 peer-checked:text-red-900 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-red-700">{unidad}</span>
+                  </label>
+                ))}
               </div>
-            </label>
+            </fieldset>
           </div>
           <label className="block space-y-1 text-sm font-semibold text-gray-900">
             <span className="block">¿Qué dijo el cliente?</span>
