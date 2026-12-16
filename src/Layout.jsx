@@ -5,6 +5,7 @@ import SidebarNav from "@/components/layout/SidebarNav";
 import EstadoConexion from "@/components/offline/EstadoConexion";
 import { useSincronizacionAutomatica } from "@/hooks/useOffline";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import {
   LayoutDashboard,
   Users,
@@ -163,7 +164,10 @@ export default function Layout({ children, currentPageName }) {
   const location = useLocation();
   // Sincroniza sola lo que se guardó sin conexión al recuperar el internet.
   useSincronizacionAutomatica();
-  const [user, setUser] = useState(null);
+  const { user: usuarioVerificado, navigateToLogin } = useAuth();
+  const [user, setUser] = useState(usuarioVerificado);
+  const [estadoAcceso, setEstadoAcceso] = useState(usuarioVerificado ? "listo" : "entrar");
+  const [intentoAcceso, setIntentoAcceso] = useState(0);
   // Vista previa de perfiles: solo Super Admin, afecta lo que se ve en pantalla (los permisos reales no cambian).
   const perfilSimulado = esDueno(user) ? leerPerfilSimulado() : null;
   const usuarioVista = perfilSimulado ? usuarioSimulado(user, perfilSimulado) : user;
@@ -172,18 +176,39 @@ export default function Layout({ children, currentPageName }) {
   const vistaTecnico = miRol === "tecnico";
 
   useEffect(() => {
+    if (currentPageName === "SitioWeb") return;
+    let activo = true;
+    let ocupado = false;
+    let limite;
     const loadUser = async () => {
+      if (ocupado) return;
+      ocupado = true;
       try {
-        const currentUser = await base44.auth.me();
-        setUser(currentUser);
+        const currentUser = await Promise.race([
+          base44.auth.me(),
+          new Promise((_, rechazar) => {
+            limite = setTimeout(() => rechazar(new Error("Tiempo de espera agotado")), 10000);
+          }),
+        ]);
+        if (!activo) return;
+        setUser(currentUser || null);
+        setEstadoAcceso(currentUser ? "listo" : "entrar");
       } catch (error) {
-        console.error("Error loading user:", error);
+        if (!activo) return;
+        const status = Number(error?.status || error?.response?.status);
+        setUser(null);
+        setEstadoAcceso(status === 401 || status === 403 ? "entrar" : "error");
+      } finally {
+        clearTimeout(limite);
+        ocupado = false;
       }
     };
-    loadUser();
+    // La sesión que ya verificó la app sirve para entrar sin pedirla otra vez.
+    if (!usuarioVerificado && intentoAcceso === 0) return;
+    if (intentoAcceso > 0) loadUser();
     const timer = setInterval(loadUser, 30000);
-    return () => clearInterval(timer);
-  }, []);
+    return () => { activo = false; clearInterval(timer); clearTimeout(limite); };
+  }, [currentPageName, intentoAcceso, usuarioVerificado]);
 
   const handleLogout = async () => {
     await base44.auth.logout();
@@ -194,7 +219,26 @@ export default function Layout({ children, currentPageName }) {
     return <>{children}</>;
   }
 
-  if (!user) return <div className="p-6">Verificando tu acceso…</div>;
+  if (!user) {
+    return (
+      <main className="mx-auto w-full max-w-md space-y-4 px-5 py-10">
+        <p className="text-sm font-bold text-red-800">PROAUTO TALLER</p>
+        <h1 className="text-2xl font-bold text-gray-950">
+          {estadoAcceso === "verificando" ? "Verificando tu acceso…" : estadoAcceso === "entrar" ? "Entrá a PROAUTO" : "No pudimos verificar tu acceso"}
+        </h1>
+        <p className="text-sm text-gray-700">
+          {estadoAcceso === "entrar" ? "Iniciá sesión con el correo que usás para entrar a PROAUTO." : "Si ya iniciaste sesión, podés volver a intentar."}
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button className="min-h-12 bg-red-800 text-white hover:bg-red-900" onClick={navigateToLogin}>Iniciar sesión</Button>
+          {estadoAcceso !== "entrar" && (
+            <Button className="min-h-12" variant="outline" disabled={estadoAcceso === "verificando"}
+              onClick={() => { setEstadoAcceso("verificando"); setIntentoAcceso((n) => n + 1); }}>Volver a intentar</Button>
+          )}
+        </div>
+      </main>
+    );
+  }
   if (user.perfil_acceso === "sin_acceso") return <div className="p-6 space-y-4"><h1 className="text-xl font-bold">Acceso no habilitado</h1><p>{user.error_acceso || "Solicita a gerencia que revise tu perfil de empleado."}</p><Button onClick={handleLogout}>Cerrar sesión</Button></div>;
   if (currentPageName === "Home" || !puedeVerPagina(usuarioVista, currentPageName)) return <Navigate to={paginaInicio(usuarioVista)} replace />;
   return (
