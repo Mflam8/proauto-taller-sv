@@ -302,7 +302,7 @@ export default function Layout({ children, currentPageName }) {
           </SidebarFooter>
         </Sidebar>
 
-        <main className="flex-1 flex flex-col bg-[#F5F5F5]">
+        <main className="flex min-w-0 flex-1 flex-col bg-[#F5F5F5]">
           <header className="border-b border-gray-200 bg-white px-3 py-2 shadow-sm lg:hidden">
             <div className="flex items-center gap-2">
               <SidebarTrigger className="h-11 w-11 shrink-0 rounded-xl text-gray-700 hover:bg-gray-100" />
@@ -310,7 +310,7 @@ export default function Layout({ children, currentPageName }) {
                 <p className="truncate text-sm font-bold text-gray-900">PROAUTO Taller SV</p>
                 <p className="truncate text-[11px] font-medium text-[#E31E24]">{nombrePerfil(usuarioVista)}</p>
               </div>
-              {puedeVerPagina(usuarioVista, "Expedientes") && (
+              {!vistaTecnico && puedeVerPagina(usuarioVista, "Expedientes") && (
                 <Link
                   to="/Expedientes"
                   className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#E31E24] to-[#B71C1C] px-3 text-sm font-semibold text-white shadow-sm active:opacity-90"
