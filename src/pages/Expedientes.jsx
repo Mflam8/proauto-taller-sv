@@ -12,6 +12,7 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import ExpedienteForm from "@/components/expedientes/ExpedienteForm";
 import { esTecnico } from "@/lib/permissions";
+import RecibirCarroVistaPrevia from "@/components/tecnico/RecibirCarroVistaPrevia";
 import { cargarConCache } from "@/lib/offline";
 
 const ESTADOS = [
@@ -99,6 +100,8 @@ export default function Expedientes() {
           </Button>
         )}
       </div>
+
+      <div className="mb-4"><RecibirCarroVistaPrevia /></div>
 
       {/* Alertas */}
       {listos > 0 && (
