@@ -27,19 +27,18 @@ export default function TarjetaExpedienteTecnico({ grupo, onEstado, guardando, o
   const { expediente, vehiculo, cliente, items, activos } = grupo;
 
   const referencia = expediente.numero_expediente || `EXP-${expediente.id?.slice(-6)?.toUpperCase()}`;
-  const subtitulo = [vehiculo?.placa, referencia, cliente?.nombre_completo].filter(Boolean).join(" · ");
+  const titulo = vehiculo?.placa || [vehiculo?.marca, vehiculo?.modelo].filter(Boolean).join(" ") || referencia;
+  const subtitulo = [vehiculo?.placa ? [vehiculo?.marca, vehiculo?.modelo].filter(Boolean).join(" ") : null, titulo !== referencia ? referencia : null, cliente?.nombre_completo].filter(Boolean).join(" · ");
 
   return (
     <div className="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden">
-      <button onClick={onOpen} className="w-full text-left p-4 flex items-start gap-3 active:bg-gray-50 transition-colors">
+      <button type="button" onClick={onOpen} aria-label={`Abrir expediente de ${titulo}`} className="flex min-h-16 w-full items-center gap-3 p-4 text-left transition-colors active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-red-700">
         <div className="w-10 h-10 rounded-xl bg-[#E31E24]/10 flex items-center justify-center shrink-0">
           <Car className="w-5 h-5 text-[#E31E24]" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold text-gray-900 truncate">
-            {vehiculo ? `${vehiculo.marca} ${vehiculo.modelo}` : "Servicio sin vehículo"}
-          </p>
-          <p className="text-xs text-gray-500 truncate">{subtitulo}</p>
+          <p className="break-words text-xl font-extrabold leading-tight tracking-tight text-gray-950">{titulo}</p>
+          <p className="break-words text-sm text-gray-600">{subtitulo || "Ver expediente"}</p>
         </div>
         <ChevronRight className="w-4 h-4 text-gray-300 mt-2 shrink-0" />
       </button>
@@ -49,15 +48,15 @@ export default function TarjetaExpedienteTecnico({ grupo, onEstado, guardando, o
           {expediente.estado_interno}
         </Badge>
         <span className="text-[11px] text-gray-500">
-          {activos} pendiente(s) de {items.length}
+          {activos} por hacer de {items.length}
         </span>
       </div>
 
       <div className="divide-y divide-gray-100 border-t border-gray-100">
         {items.map((t) => (
-          <div key={t.id} className="px-4 py-3 flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-gray-900 leading-snug">{t.descripcion}</p>
+          <div key={t.id} className="flex min-w-0 flex-wrap items-center gap-2 px-4 py-3 sm:flex-nowrap">
+            <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+              <p className="break-words text-base font-semibold leading-snug text-gray-950">{t.descripcion}</p>
               <p className="text-[11px] text-gray-500">
                 {t.tipo}
                 {t.estado === "Completado" && t.fecha_fin
@@ -73,7 +72,7 @@ export default function TarjetaExpedienteTecnico({ grupo, onEstado, guardando, o
                 variant="outline"
                 onClick={() => onEstado(t, "En Proceso")}
                 disabled={guardando === t.id}
-                className="h-9 gap-1 text-xs shrink-0"
+                className="h-12 w-full shrink-0 justify-center gap-2 border-red-200 bg-red-50 text-sm font-bold text-red-800 hover:bg-red-100 hover:text-red-900 sm:w-auto"
               >
                 {guardando === t.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
                 Iniciar
@@ -84,10 +83,10 @@ export default function TarjetaExpedienteTecnico({ grupo, onEstado, guardando, o
                 size="sm"
                 onClick={() => onEstado(t, "Completado")}
                 disabled={guardando === t.id}
-                className="h-9 gap-1 text-xs shrink-0 bg-green-600 hover:bg-green-700"
+                className="h-12 w-full shrink-0 justify-center gap-2 bg-green-700 text-sm font-bold text-white hover:bg-green-800 sm:w-auto"
               >
                 {guardando === t.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                Completar
+                Terminar tarea
               </Button>
             )}
             {t.estado === "Completado" && (
