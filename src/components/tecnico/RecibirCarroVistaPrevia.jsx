@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
-import { Camera, Car, ChevronRight, CircleCheck } from "lucide-react";
+import { Car, ChevronRight, CircleCheck } from "lucide-react";
+import FotosRecepcionVistaPrevia from "./FotosRecepcionVistaPrevia";
 
 const campos = [
   ["nombre", "Nombre de quien deja el carro", "text", "Persona de prueba", 100],
@@ -36,16 +37,20 @@ export default function RecibirCarroVistaPrevia() {
   const [placa, setPlaca] = useState("");
   const [resultado, setResultado] = useState(null);
   const [ingresos, setIngresos] = useState({});
-  const [fotos, setFotos] = useState(0);
+  const [fotos, setFotos] = useState({});
+  const totalFotos = Object.keys(fotos).length;
   const abrir = useRef(null);
 
   function buscar(e) {
     e.preventDefault();
-    const placaBuscada = obtenerDatos(e.currentTarget).placa;
+    procesarPlaca(obtenerDatos(e.currentTarget).placa, e.currentTarget);
+  }
+
+  function procesarPlaca(placaBuscada, form) {
     const encontrado = buscarPlaca(placaBuscada, ingresos);
     if (encontrado.estado === "error") {
       setError(["placa", "Escribí la placa. Podés usar letras, números, espacios o guiones."]);
-      e.currentTarget.elements.namedItem("placa")?.focus();
+      form?.elements.namedItem("placa")?.focus();
       return;
     }
     setPlaca(placaBuscada.toUpperCase());
@@ -76,7 +81,7 @@ export default function RecibirCarroVistaPrevia() {
     setVista("inicio");
     setPlaca("");
     setResultado(null);
-    setFotos(0);
+    setFotos({});
     setError(null);
     requestAnimationFrame(() => abrir.current?.focus());
   };
@@ -108,7 +113,20 @@ export default function RecibirCarroVistaPrevia() {
           </label>
           {error && <p id="recepcion-placa-error" role="alert" className="text-sm font-semibold text-red-900">{error[1]}</p>}
           <button type="submit" className={boton}>Buscar placa</button>
-          <p className="text-sm text-gray-700">Para probar: PRUEBA-001 está en el taller; PRUEBA-002 ya vino antes; PRUEBA-003 es nuevo.</p>
+          <div className="space-y-1.5">
+            <p className="text-sm font-semibold text-gray-900">Probá con un carro inventado</p>
+            {[
+              ["PRUEBA-001", "Está en el taller"],
+              ["PRUEBA-002", "Ya vino antes"],
+              ["PRUEBA-003", "Primera visita"],
+            ].map(([ejemplo, texto]) => (
+              <button key={ejemplo} type="button" onClick={() => procesarPlaca(ejemplo)}
+                className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 rounded-lg border border-gray-200 px-3 py-2 text-left text-sm text-gray-900 hover:bg-gray-50">
+                <strong>{ejemplo}</strong><span>{texto}</span>
+              </button>
+            ))}
+            <p className="text-xs text-gray-600">Esta vista no busca en los registros reales del taller.</p>
+          </div>
           <button type="button" className="min-h-11 text-sm font-semibold text-gray-700" onClick={cerrar}>Cancelar</button>
         </form>
       ) : vista === "resultado" ? (
@@ -140,6 +158,7 @@ export default function RecibirCarroVistaPrevia() {
             </p>
             <p className="break-words text-2xl font-extrabold text-gray-950">{placa}</p>
             <p className="inline-block rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-950">Cliente por confirmar</p>
+            <p className="text-sm font-semibold text-gray-900">{totalFotos} de 4 fotos · {totalFotos === 4 ? "Fotos completas" : "Fotos pendientes"}</p>
             <p className="text-sm text-gray-700">Así lo dejaría la app hasta que oficina vincule al cliente. En esta vista no se creó una ficha real.</p>
           </div>
           <button type="button" className={`${boton} mt-4`} onClick={cerrar}>Volver</button>
@@ -178,16 +197,10 @@ export default function RecibirCarroVistaPrevia() {
             <span className="block">¿Qué dijo el cliente?</span>
             <textarea name="motivo" rows={2} maxLength={500} className={`${input} py-2`} placeholder="Ej. Vibra cuando freno" />
           </label>
+          <FotosRecepcionVistaPrevia fotos={fotos} onChange={(angulo, archivo) => setFotos((actual) => ({ ...actual, [angulo]: archivo }))} />
           <label className="block space-y-1 text-sm font-semibold text-gray-900">
-            <span className="block">Daños que ya trae</span>
-            <textarea name="danos" rows={2} maxLength={500} className={`${input} py-2`} placeholder="Ej. Rayón en la puerta derecha" />
-          </label>
-          <label className="flex min-h-12 flex-wrap items-center gap-2 rounded-xl border border-gray-300 p-3 text-sm text-gray-900">
-            <Camera className="h-5 w-5 shrink-0 text-red-800" aria-hidden="true" />
-            <span className="font-semibold">Fotos (opcional)</span>
-            <input type="file" accept="image/*" multiple onChange={(e) => setFotos(e.target.files?.length || 0)}
-              className="w-full min-w-0 text-sm file:mr-2 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2" />
-            {fotos > 0 && <span role="status">{fotos} seleccionadas · no se suben</span>}
+            <span className="block">¿Hay algún daño que conviene señalar? (opcional)</span>
+            <textarea name="danos" rows={2} maxLength={500} className={`${input} py-2`} placeholder="Ej. Rayón en la puerta trasera derecha" />
           </label>
           {error && <p id="recepcion-error" role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-900">{error[1]}</p>}
           <button type="submit" className={boton}>Guardar recepción</button>
