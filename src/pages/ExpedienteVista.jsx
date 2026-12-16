@@ -227,13 +227,13 @@ export default function ExpedienteVista() {
               <Camera className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-gray-900">Recepción fotográfica</p>
+              <p className="text-base font-bold text-gray-950">Fotos de recepción</p>
               <p className="text-xs text-gray-700">
                 {recepcionSinNueva
                   ? "No se registró una recepción nueva; esto no bloquea la facturación."
                   : inspeccionCompletada
                     ? `Inspección completa · ${Math.min(fotosRecepcionCount, ANGULOS_FOTO.length)}/4 fotos guardadas.`
-                    : `Inspección pendiente · ${Math.min(fotosRecepcionCount, ANGULOS_FOTO.length)}/4 fotos guardadas. No es requisito para facturar por ahora.`}
+                    : `Inspección pendiente · ${Math.min(fotosRecepcionCount, ANGULOS_FOTO.length)}/4 fotos guardadas.${vistaTecnico ? "" : " No es requisito para facturar por ahora."}`}
               </p>
               <div className="mt-1.5 flex gap-1.5">
                 {ANGULOS_FOTO.map((angulo, index) => (
@@ -244,7 +244,7 @@ export default function ExpedienteVista() {
             {recepcionSinNueva ? (
               <span className="shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-blue-800 shadow-sm">Sin recepción nueva</span>
             ) : !inspeccionCompletada && (
-              <span className="shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-800 shadow-sm">Completar recepción</span>
+              <span className="hidden shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-800 shadow-sm sm:inline">Abrir recepción</span>
             )}
           </button>
         ) : (
