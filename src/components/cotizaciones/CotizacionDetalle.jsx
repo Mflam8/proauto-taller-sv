@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { User, Car, FileText, Calendar, CheckCircle, XCircle, Mail, Download, Loader2, RefreshCw, History } from "lucide-react";
+import { User, Car, FileText, Calendar, CheckCircle, XCircle, Mail, Download, Loader2, RefreshCw, History, ExternalLink } from "lucide-react";
 import EnviarDocumentoDialog from "@/components/correo/EnviarDocumentoDialog";
 import { payloadCotizacion, numeroCotizacion } from "@/lib/documentosCorreo";
 import { cargarConCache } from "@/lib/offline";
@@ -19,6 +19,8 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
   const navigate = useNavigate();
   const [showEnviar, setShowEnviar] = useState(false);
   const [descargando, setDescargando] = useState(false);
+  const [archivandoDrive, setArchivandoDrive] = useState(false);
+  const [driveLink, setDriveLink] = useState(cotizacion.drive_web_view_link || "");
 
   const handleDescargar = async () => {
     setDescargando(true);
@@ -32,6 +34,26 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
       });
     } finally {
       setDescargando(false);
+    }
+  };
+
+  const handleArchivarDrive = async () => {
+    setArchivandoDrive(true);
+    try {
+      const resultado = await base44.functions.invoke("archivarCotizacionDrive", { cotizacion_id: cotizacion.id });
+      const link = resultado.data?.drive_web_view_link;
+      if (resultado.data?.error || !link) throw new Error(resultado.data?.error || "Drive no devolvió el enlace del PDF.");
+      setDriveLink(link);
+      queryClient.invalidateQueries({ queryKey: ["cotizaciones"] });
+      toast({ title: "PDF guardado en Drive", description: "Ya puedes abrirlo desde esta cotización." });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "No se pudo guardar en Drive",
+        description: error?.response?.data?.error || error.message || "Vuelve a intentarlo.",
+      });
+    } finally {
+      setArchivandoDrive(false);
     }
   };
 
@@ -126,6 +148,18 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
             {descargando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             Descargar PDF
           </Button>
+          {driveLink ? (
+            <Button asChild variant="outline" className="gap-2 border-gray-300">
+              <a href={driveLink} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="w-4 h-4" /> Abrir en Drive
+              </a>
+            </Button>
+          ) : !cotizacion._pendiente ? (
+            <Button onClick={handleArchivarDrive} disabled={archivandoDrive} variant="outline" className="gap-2 border-gray-300">
+              {archivandoDrive ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+              Guardar en Drive
+            </Button>
+          ) : null}
           {onNuevaVersion && cotizacion.vigente !== false && (
             <Button
               onClick={() => onNuevaVersion(cotizacion)}

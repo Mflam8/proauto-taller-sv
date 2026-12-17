@@ -124,19 +124,35 @@ async function ejecutarOperacion(op) {
     });
     const cotizacion = existentes[0] || await base44.entities.Cotizacion.create(datos);
 
+    const erroresAcciones = [];
     if (!op.correoInternoEnviado) {
-      const [cliente, vehiculo] = await Promise.all([
-        base44.entities.Cliente.get(cotizacion.cliente_id),
-        base44.entities.Vehiculo.get(cotizacion.vehiculo_id),
-      ]);
-      const envio = await base44.functions.invoke(
-        "enviarCotizacionPDF",
-        payloadCotizacion(cotizacion, cliente, vehiculo, "proautotallersv@gmail.com")
-      );
-      if (envio.data?.error) throw new Error(envio.data.error);
-      actualizarOperacion(op.id, { correoInternoEnviado: true });
-      op.correoInternoEnviado = true;
+      try {
+        const [cliente, vehiculo] = await Promise.all([
+          base44.entities.Cliente.get(cotizacion.cliente_id),
+          base44.entities.Vehiculo.get(cotizacion.vehiculo_id),
+        ]);
+        const envio = await base44.functions.invoke(
+          "enviarCotizacionPDF",
+          payloadCotizacion(cotizacion, cliente, vehiculo, "proautotallersv@gmail.com")
+        );
+        if (envio.data?.error) throw new Error(envio.data.error);
+        actualizarOperacion(op.id, { correoInternoEnviado: true });
+        op.correoInternoEnviado = true;
+      } catch (error) {
+        erroresAcciones.push(`Correo: ${error?.response?.data?.error || error?.message || "falló el envío"}`);
+      }
     }
+    if (!op.driveArchivado) {
+      try {
+        const archivo = await base44.functions.invoke("archivarCotizacionDrive", { cotizacion_id: cotizacion.id });
+        if (archivo.data?.error) throw new Error(archivo.data.error);
+        actualizarOperacion(op.id, { driveArchivado: true });
+        op.driveArchivado = true;
+      } catch (error) {
+        erroresAcciones.push(`Drive: ${error?.response?.data?.error || error?.message || "falló el archivo"}`);
+      }
+    }
+    if (erroresAcciones.length) throw new Error(erroresAcciones.join(". "));
     return;
   }
   if (op.tipo === "cotizacion-actualizar") {

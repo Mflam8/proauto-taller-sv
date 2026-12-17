@@ -77,6 +77,14 @@
       "default": true,
       "description": "La versi\u00f3n vigente es la que se usa; las anteriores quedan guardadas en el historial"
     },
+    "drive_file_id": {
+      "type": "string",
+      "description": "ID del PDF archivado en Google Drive"
+    },
+    "drive_web_view_link": {
+      "type": "string",
+      "description": "Enlace de lectura del PDF archivado en Google Drive"
+    },
     "fecha_aprobacion": {
       "type": "string",
       "format": "date-time",

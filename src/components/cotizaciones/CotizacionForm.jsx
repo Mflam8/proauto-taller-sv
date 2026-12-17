@@ -218,28 +218,33 @@ export default function CotizacionForm({ cotizacion, onClose }) {
         });
       }
 
-      let errorCorreoInterno = null;
-      try {
-        const clienteCotizacion = clientes.find((item) => item.id === nueva.cliente_id);
-        const vehiculoCotizacion = vehiculos.find((item) => item.id === nueva.vehiculo_id);
-        const envio = await base44.functions.invoke(
+      const clienteCotizacion = clientes.find((item) => item.id === nueva.cliente_id);
+      const vehiculoCotizacion = vehiculos.find((item) => item.id === nueva.vehiculo_id);
+      const [resultadoCorreo, resultadoDrive] = await Promise.allSettled([
+        base44.functions.invoke(
           "enviarCotizacionPDF",
           payloadCotizacion(nueva, clienteCotizacion, vehiculoCotizacion, "proautotallersv@gmail.com")
-        );
-        if (envio.data?.error) throw new Error(envio.data.error);
-      } catch (error) {
-        errorCorreoInterno = error;
-      }
+        ),
+        base44.functions.invoke("archivarCotizacionDrive", { cotizacion_id: nueva.id }),
+      ]);
+      const errorCorreoInterno = resultadoCorreo.status === "rejected"
+        ? resultadoCorreo.reason?.response?.data?.error || resultadoCorreo.reason?.message || "Error de correo"
+        : resultadoCorreo.value.data?.error;
+      const errorDrive = resultadoDrive.status === "rejected"
+        ? resultadoDrive.reason?.response?.data?.error || resultadoDrive.reason?.message || "Error de Drive"
+        : resultadoDrive.value.data?.error;
 
       queryClient.invalidateQueries({ queryKey: ['cotizaciones'] });
       toast({
-        variant: errorCorreoInterno ? "destructive" : undefined,
-        title: errorCorreoInterno
-          ? "Cotización guardada, pero no se envió la copia"
-          : esNuevaVersion ? "Nueva versión guardada y enviada" : "Cotización guardada y enviada",
-        description: errorCorreoInterno
-          ? `Número ${numero}. Falló el envío a proautotallersv@gmail.com: ${errorCorreoInterno.message}`
-          : `Número ${numero}. Se envió el PDF a proautotallersv@gmail.com.`,
+        variant: errorCorreoInterno || errorDrive ? "destructive" : undefined,
+        title: errorCorreoInterno || errorDrive
+          ? "Cotización guardada con acciones pendientes"
+          : esNuevaVersion ? "Nueva versión guardada, enviada y archivada" : "Cotización guardada, enviada y archivada",
+        description: `Número ${numero}. ${errorCorreoInterno
+          ? `No se envió la copia al taller: ${errorCorreoInterno}.`
+          : "Copia enviada al taller."} ${errorDrive
+          ? `No se archivó en Drive: ${errorDrive}.`
+          : "PDF guardado en Drive."}`,
       });
       onClose();
     } catch (error) {
