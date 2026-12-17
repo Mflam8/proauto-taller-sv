@@ -16,7 +16,7 @@ import ServicioSelector from "@/components/cotizaciones/ServicioSelector";
 import ServicioItem from "@/components/cotizaciones/ServicioItem";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cargarConCache, estaEnLinea, encolar, esErrorDeRed, guardarCache } from "@/lib/offline";
-import { numeroCotizacion } from "@/lib/documentosCorreo";
+import { numeroCotizacion, payloadCotizacion } from "@/lib/documentosCorreo";
 
 export default function CotizacionForm({ cotizacion, onClose }) {
   const { toast } = useToast();
@@ -218,10 +218,28 @@ export default function CotizacionForm({ cotizacion, onClose }) {
         });
       }
 
+      let errorCorreoInterno = null;
+      try {
+        const clienteCotizacion = clientes.find((item) => item.id === nueva.cliente_id);
+        const vehiculoCotizacion = vehiculos.find((item) => item.id === nueva.vehiculo_id);
+        const envio = await base44.functions.invoke(
+          "enviarCotizacionPDF",
+          payloadCotizacion(nueva, clienteCotizacion, vehiculoCotizacion, "proautotallersv@gmail.com")
+        );
+        if (envio.data?.error) throw new Error(envio.data.error);
+      } catch (error) {
+        errorCorreoInterno = error;
+      }
+
       queryClient.invalidateQueries({ queryKey: ['cotizaciones'] });
       toast({
-        title: esNuevaVersion ? "Nueva versión guardada" : "Cotización guardada",
-        description: `Número ${numero}`,
+        variant: errorCorreoInterno ? "destructive" : undefined,
+        title: errorCorreoInterno
+          ? "Cotización guardada, pero no se envió la copia"
+          : esNuevaVersion ? "Nueva versión guardada y enviada" : "Cotización guardada y enviada",
+        description: errorCorreoInterno
+          ? `Número ${numero}. Falló el envío a proautotallersv@gmail.com: ${errorCorreoInterno.message}`
+          : `Número ${numero}. Se envió el PDF a proautotallersv@gmail.com.`,
       });
       onClose();
     } catch (error) {

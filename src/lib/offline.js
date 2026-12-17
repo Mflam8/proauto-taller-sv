@@ -3,6 +3,7 @@
 // - Encola en el teléfono lo que se registra sin internet y lo sincroniza al reconectar,
 //   sin duplicar registros (cada operación lleva su propia clave).
 import { base44 } from "@/api/base44Client";
+import { payloadCotizacion } from "@/lib/documentosCorreo";
 
 const CLAVE_COLA = "proauto_cola_sync_v1";
 const PREFIJO_CACHE = "proauto_cache_v1:";
@@ -83,6 +84,10 @@ function quitarDeCola(id) {
   guardarCola(leerCola().filter((op) => op.id !== id));
 }
 
+function actualizarOperacion(id, cambios) {
+  guardarCola(leerCola().map((op) => op.id === id ? { ...op, ...cambios } : op));
+}
+
 function marcarError(id, mensaje) {
   guardarCola(
     leerCola().map((op) =>
@@ -106,19 +111,32 @@ export const esErrorDeRed = (error) => {
 async function ejecutarOperacion(op) {
   if (op.tipo === "cotizacion-crear") {
     const datos = { ...op.datos };
-    // Las cotizaciones guardadas sin internet llevan un número provisional:
-    // al sincronizar se les asigna el número definitivo del servidor.
+    // Reserva el número una sola vez y lo conserva para que los reintentos no creen duplicados.
     if (!datos.numero_cotizacion || String(datos.numero_cotizacion).startsWith("COT-TEMP")) {
       const res = await base44.functions.invoke("generarNumeroCotizacion", {});
       if (!res.data?.numero_cotizacion) throw new Error("No se pudo asignar el número de cotización.");
       datos.numero_cotizacion = res.data.numero_cotizacion;
+      actualizarOperacion(op.id, { datos });
+      op.datos = datos;
     }
-    // Evita duplicados si el registro ya llegó al servidor en un intento anterior.
     const existentes = await base44.entities.Cotizacion.filter({
       numero_cotizacion: datos.numero_cotizacion,
     });
-    if (existentes.length) return;
-    await base44.entities.Cotizacion.create(datos);
+    const cotizacion = existentes[0] || await base44.entities.Cotizacion.create(datos);
+
+    if (!op.correoInternoEnviado) {
+      const [cliente, vehiculo] = await Promise.all([
+        base44.entities.Cliente.get(cotizacion.cliente_id),
+        base44.entities.Vehiculo.get(cotizacion.vehiculo_id),
+      ]);
+      const envio = await base44.functions.invoke(
+        "enviarCotizacionPDF",
+        payloadCotizacion(cotizacion, cliente, vehiculo, "proautotallersv@gmail.com")
+      );
+      if (envio.data?.error) throw new Error(envio.data.error);
+      actualizarOperacion(op.id, { correoInternoEnviado: true });
+      op.correoInternoEnviado = true;
+    }
     return;
   }
   if (op.tipo === "cotizacion-actualizar") {
