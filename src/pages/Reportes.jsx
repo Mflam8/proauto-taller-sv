@@ -10,7 +10,8 @@ import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Toolti
 import ReporteExport from "@/components/reportes/ReporteExport";
 import ReportePintura from "@/components/reportes/ReportePintura";
 import ExpedientesSinFacturar from "@/components/reportes/ExpedientesSinFacturar";
-import { puedeDescargarPDFs, puedeVerReportesAnuales } from "@/lib/permissions";
+import { puede, puedeDescargarPDFs, puedeVerReportesAnuales } from "@/lib/permissions";
+import CierreDiario from "@/components/reportes/CierreDiario";
 
 const PERIODO_LABELS = {
   semana: "Última Semana",
@@ -333,6 +334,8 @@ export default function Reportes() {
           />
           )}
         </motion.div>
+
+        {currentUser && puede(currentUser, "ver_reportes") && <CierreDiario key={currentUser.id || currentUser.email} />}
 
         {/* Métricas Principales */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
