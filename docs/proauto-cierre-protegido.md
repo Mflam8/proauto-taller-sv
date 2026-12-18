@@ -3,7 +3,7 @@
 La vista de ejemplo es simulada. Los reportes actuales son referencia de conciliación, no una plantilla. El corte usa la fecha de El Salvador.
 
 - Qué se hizo: cada trabajo con su orden y estado al cierre. La actividad posterior no reescribe el estado histórico.
-- Qué se compró: concepto, proveedor, comprobante, vínculo con la orden si existe, método y estado. Separar fecha y monto de compra de fecha y monto pagado; un abono no es otra compra.
+- Qué se compró: concepto, proveedor, comprobante, vínculo con la orden si existe, método y estado. Separar fecha y monto de compra de fecha y monto pagado; un abono no es otra compra. La etiqueta es «Compra al crédito» y muestra «Fecha estimada de pago», calculada por defecto 30 días calendario después de la fecha de compra. No confundir la estimación con un pago efectuado.
 - Qué entró y salió: facturas emitidas, cobros por fecha real de pago, y pagos a proveedores por fecha real de desembolso. Registrar cobros sin vehículo con referencia independiente y sin duplicarlos si se vinculan después. No mostrar la diferencia como ganancia ni saldo en caja.
 - Cómo quedó reportado: guardar copia de los datos, fecha, folio, versión y usuario confirmado por el sistema. Mostrar pendientes y separar consulta provisional de cierre definitivo.
 - Protección del lado del servidor: el navegador no escribe cierres ni decide quién puede cerrarlos. Verificar el rol en cada operación; permitir borrador a caja, cierre a personas autorizadas, ajuste posterior a gerencia, lectura según funciones. Prohibir edición y borrado directos de cierres y de su historial para los roles de la app. No sobrescribir ni recalcular la copia histórica a partir de los datos actuales.
