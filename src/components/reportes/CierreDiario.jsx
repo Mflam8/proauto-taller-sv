@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from "react";
+import DemoCierreProtegido from "./DemoCierreProtegido";
 import {base44} from "@/api/base44Client";
 import {localDay,nextDay,snapshot,storedDay,reportHtml,usd} from "./cierreDiario.mjs";
 const LIMIT=500;
@@ -53,7 +54,7 @@ export default function CierreDiario(){
     try{await navigator.share({files:[f],title:"PROAUTO · Cierre diario",text:"Copia para revisión"});}
     catch(e){if(e.name!=="AbortError")download();}
   }
-  return <section aria-labelledby="cierre-diario" className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+  return <><DemoCierreProtegido/><section aria-labelledby="cierre-diario" className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
     <div className="bg-slate-950 px-5 py-5 text-white">
       <p className="text-xs font-semibold uppercase tracking-widest text-red-300">PROAUTO · Caja</p>
       <h2 id="cierre-diario" className="mt-1 text-2xl font-bold">Cierre diario</h2>
@@ -87,5 +88,5 @@ export default function CierreDiario(){
         <p className="mt-2 text-xs text-slate-600">La copia se abre sin internet. Compartir abre las opciones de tu equipo; vos elegís a quién enviarlo. Si no admite compartir, descarga el archivo.</p>
       </div>}
     </div>
-  </section>;
+  </section></>;
 }
