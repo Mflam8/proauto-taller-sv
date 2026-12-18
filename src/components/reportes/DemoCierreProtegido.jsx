@@ -1,8 +1,10 @@
 import React,{useState} from "react";
+import {nextDay} from "./cierreDiario.mjs";
+const formatDate = day => new Intl.DateTimeFormat("es-SV",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));
 import {LockKeyhole,ClipboardList,PackageOpen,Wallet,History} from "lucide-react";
 const cards=[
  {title:"Qué se hizo",icon:ClipboardList,summary:"2 trabajos",items:[["T-014 · Cambio de aceite","Terminado"],["T-015 · Revisión de frenos","En taller"]]},
- {title:"Qué se compró",icon:PackageOpen,summary:"$52.00 en compras",items:[["Filtro de aceite · T-014","$20.00 pagado"],["Pastillas de freno · T-015","$32.00 al crédito"]]},
+ {title:"Qué se compró",icon:PackageOpen,summary:"$52.00 en compras",items:[["Filtro de aceite · T-014","$20.00 pagado"],["Pastillas de freno · T-015","$32.00 · Compra al crédito",{label:"Fecha estimada de pago", date:nextDay("2026-12-18",30)}]]},
  {title:"Qué entró y salió",icon:Wallet,summary:"$105.00 cobrados",items:[["Facturado hoy","$95.00"],["Cobrado hoy · efectivo","$105.00"],["Incluye cotización sin vehículo","$10.00"],["Pagado a proveedores hoy","$20.00"]]},
 ];
 export default function DemoCierreProtegido(){
@@ -20,7 +22,7 @@ export default function DemoCierreProtegido(){
      <article key={title} className="min-w-0 rounded-xl border border-slate-200 p-4">
       <div className="flex items-center gap-2"><Icon size={19} className="text-red-700"/><h4 className="font-semibold">{title}</h4></div>
       <p className="my-2 text-lg font-bold">{summary}</p>
-      <ul className="divide-y divide-slate-100">{items.map(([label,val])=><li key={label} className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 py-2 text-sm"><span>{label}</span><strong>{val}</strong></li>)}</ul>
+      <ul className="divide-y divide-slate-100">{items.map(([label,val,due])=><li key={label} className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 py-2 text-sm"><span>{label}</span><strong>{val}</strong>{due&&<p className="w-full text-sm text-slate-700">{due.label}: <time dateTime={due.date}>{formatDate(due.date)}</time> (a 30 días)</p>}</li>)}</ul>
      </article>)}</div>
     <article className="rounded-xl bg-slate-50 p-4">
      <h4 className="flex items-center gap-2 font-semibold"><History size={19}/>Cómo quedó reportado</h4>
