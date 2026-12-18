@@ -4,7 +4,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { User, Car, FileText, Calendar, CheckCircle, XCircle, Mail, Download, Loader2, RefreshCw, History, ExternalLink } from "lucide-react";
+import { User, Car, FileText, Calendar, CheckCircle, XCircle, Mail, Download, Loader2, RefreshCw, History, ExternalLink, Pencil } from "lucide-react";
+import { revisarEdicionCotizacion } from "@/lib/cotizacionEditable";
 import EnviarDocumentoDialog from "@/components/correo/EnviarDocumentoDialog";
 import { payloadCotizacion, numeroCotizacion } from "@/lib/documentosCorreo";
 import { cargarConCache } from "@/lib/offline";
@@ -13,7 +14,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { useNavigate } from "react-router-dom";
 import { aprobarCotizacionConExpediente } from "@/lib/aprobarCotizacion";
 
-export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
+export default function CotizacionDetalle({ cotizacion, onNuevaVersion, onEditar }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -37,19 +38,25 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
     }
   };
 
-  const handleArchivarDrive = async () => {
+  const handleArchivarDrive = async (refresh = false) => {
     setArchivandoDrive(true);
     try {
-      const resultado = await base44.functions.invoke("archivarCotizacionDrive", { cotizacion_id: cotizacion.id });
+      const resultado = await base44.functions.invoke("archivarCotizacionDrive", {
+        cotizacion_id: cotizacion.id,
+        refresh,
+      });
       const link = resultado.data?.drive_web_view_link;
       if (resultado.data?.error || !link) throw new Error(resultado.data?.error || "Drive no devolvió el enlace del PDF.");
       setDriveLink(link);
       queryClient.invalidateQueries({ queryKey: ["cotizaciones"] });
-      toast({ title: "PDF guardado en Drive", description: "Ya puedes abrirlo desde esta cotización." });
+      toast({
+        title: refresh ? "PDF actualizado en Drive" : "PDF guardado en Drive",
+        description: "Ya puedes abrirlo desde esta cotización.",
+      });
     } catch (error) {
       toast({
         variant: "destructive",
-        title: "No se pudo guardar en Drive",
+        title: refresh ? "No se pudo actualizar el PDF en Drive" : "No se pudo guardar en Drive",
         description: error?.response?.data?.error || error.message || "Vuelve a intentarlo.",
       });
     } finally {
@@ -75,6 +82,12 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
       );
       return vehiculos.find(v => v.id === cotizacion.vehiculo_id);
     },
+  });
+
+  const { data: revisionEdicion, isLoading: verificandoEdicion } = useQuery({
+    queryKey: ["cotizacion-edicion", cotizacion.id],
+    queryFn: () => revisarEdicionCotizacion(cotizacion.id),
+    enabled: cotizacion.estado === "Pendiente" && cotizacion.vigente !== false,
   });
 
   const aprobarMutation = useMutation({
@@ -149,27 +162,36 @@ export default function CotizacionDetalle({ cotizacion, onNuevaVersion }) {
             Descargar PDF
           </Button>
           {driveLink ? (
-            <Button asChild variant="outline" className="gap-2 border-gray-300">
-              <a href={driveLink} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="w-4 h-4" /> Abrir en Drive
-              </a>
-            </Button>
+            <>
+              <Button asChild variant="outline" className="gap-2 border-gray-300">
+                <a href={driveLink} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="w-4 h-4" /> Abrir en Drive
+                </a>
+              </Button>
+              <Button onClick={() => handleArchivarDrive(true)} disabled={archivandoDrive} variant="outline" className="gap-2 border-gray-300">
+                {archivandoDrive ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                Actualizar PDF
+              </Button>
+            </>
           ) : !cotizacion._pendiente ? (
             <Button onClick={handleArchivarDrive} disabled={archivandoDrive} variant="outline" className="gap-2 border-gray-300">
               {archivandoDrive ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
               Guardar en Drive
             </Button>
           ) : null}
-          {onNuevaVersion && cotizacion.vigente !== false && (
-            <Button
-              onClick={() => onNuevaVersion(cotizacion)}
-              variant="outline"
-              className="gap-2 border-gray-300"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Nueva versión
+          {onEditar && cotizacion.estado === "Pendiente" && cotizacion.vigente !== false && verificandoEdicion ? (
+            <Button disabled variant="outline" className="gap-2 border-gray-300">
+              <Loader2 className="w-4 h-4 animate-spin" /> Verificando factura
             </Button>
-          )}
+          ) : cotizacion.estado === "Pendiente" && cotizacion.vigente !== false && revisionEdicion?.editable && onEditar ? (
+            <Button onClick={() => onEditar(cotizacion)} variant="outline" className="gap-2 border-gray-300">
+              <Pencil className="w-4 h-4" /> Editar cotización
+            </Button>
+          ) : onNuevaVersion && cotizacion.vigente !== false ? (
+            <Button onClick={() => onNuevaVersion(cotizacion)} variant="outline" className="gap-2 border-gray-300">
+              <RefreshCw className="w-4 h-4" /> Nueva versión
+            </Button>
+          ) : null}
           <Button
             onClick={() => setShowEnviar(true)}
             disabled={cotizacion._pendiente}

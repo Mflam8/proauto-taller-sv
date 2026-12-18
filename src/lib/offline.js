@@ -4,6 +4,7 @@
 //   sin duplicar registros (cada operación lleva su propia clave).
 import { base44 } from "@/api/base44Client";
 import { payloadCotizacion } from "@/lib/documentosCorreo";
+import { revisarEdicionCotizacion } from "@/lib/cotizacionEditable";
 
 const CLAVE_COLA = "proauto_cola_sync_v1";
 const PREFIJO_CACHE = "proauto_cache_v1:";
@@ -156,7 +157,49 @@ async function ejecutarOperacion(op) {
     return;
   }
   if (op.tipo === "cotizacion-actualizar") {
-    await base44.entities.Cotizacion.update(op.registro_id, op.datos);
+    if (!op.cotizacionActualizada) {
+      const revision = await revisarEdicionCotizacion(op.registro_id);
+      if (!revision.editable) {
+        throw new Error("La cotización ya no está pendiente y sin factura, por eso no se aplicó la edición.");
+      }
+      await base44.entities.Cotizacion.update(op.registro_id, op.datos);
+      actualizarOperacion(op.id, { cotizacionActualizada: true });
+      op.cotizacionActualizada = true;
+    }
+
+    const cotizacion = await base44.entities.Cotizacion.get(op.registro_id);
+    const erroresAcciones = [];
+    if (!op.correoInternoEnviado) {
+      try {
+        const [cliente, vehiculo] = await Promise.all([
+          base44.entities.Cliente.get(cotizacion.cliente_id),
+          base44.entities.Vehiculo.get(cotizacion.vehiculo_id),
+        ]);
+        const envio = await base44.functions.invoke(
+          "enviarCotizacionPDF",
+          payloadCotizacion(cotizacion, cliente, vehiculo, "proautotallersv@gmail.com")
+        );
+        if (envio.data?.error) throw new Error(envio.data.error);
+        actualizarOperacion(op.id, { correoInternoEnviado: true });
+        op.correoInternoEnviado = true;
+      } catch (error) {
+        erroresAcciones.push(`Correo: ${error?.response?.data?.error || error?.message || "falló el envío"}`);
+      }
+    }
+    if (!op.driveArchivado) {
+      try {
+        const archivo = await base44.functions.invoke("archivarCotizacionDrive", {
+          cotizacion_id: cotizacion.id,
+          refresh: true,
+        });
+        if (archivo.data?.error) throw new Error(archivo.data.error);
+        actualizarOperacion(op.id, { driveArchivado: true });
+        op.driveArchivado = true;
+      } catch (error) {
+        erroresAcciones.push(`Drive: ${error?.response?.data?.error || error?.message || "falló el archivo"}`);
+      }
+    }
+    if (erroresAcciones.length) throw new Error(erroresAcciones.join(". "));
     return;
   }
   if (op.tipo === "pago") {

@@ -28,6 +28,7 @@ export default function Cotizaciones() {
   const [mostrarHistorial, setMostrarHistorial] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingCotizacion, setEditingCotizacion] = useState(null);
+  const [modoEdicionDirecta, setModoEdicionDirecta] = useState(false);
   const [selectedCotizacion, setSelectedCotizacion] = useState(null);
   const [cotizacionParaCorreo, setCotizacionParaCorreo] = useState(null);
   const [descargandoId, setDescargandoId] = useState(null);
@@ -99,9 +100,16 @@ export default function Cotizaciones() {
     return matchesSearch && matchesEstado && matchesHistorial;
   });
 
-  // Las cotizaciones emitidas no se editan: cualquier cambio genera una versión nueva.
   const handleNuevaVersion = (cotizacion) => {
     setSelectedCotizacion(null);
+    setModoEdicionDirecta(false);
+    setEditingCotizacion(cotizacion);
+    setShowForm(true);
+  };
+
+  const handleEditarCotizacion = (cotizacion) => {
+    setSelectedCotizacion(null);
+    setModoEdicionDirecta(true);
     setEditingCotizacion(cotizacion);
     setShowForm(true);
   };
@@ -124,6 +132,13 @@ export default function Cotizaciones() {
   const handleCloseForm = () => {
     setShowForm(false);
     setEditingCotizacion(null);
+    setModoEdicionDirecta(false);
+  };
+
+  const handleNuevaCotizacion = () => {
+    setEditingCotizacion(null);
+    setModoEdicionDirecta(false);
+    setShowForm(true);
   };
 
   const handleAprobar = (cotizacion) => {
@@ -170,7 +185,7 @@ export default function Cotizaciones() {
             </div>
           </div>
           <Button
-            onClick={() => setShowForm(true)}
+            onClick={handleNuevaCotizacion}
             className="w-full md:w-auto bg-gradient-to-r from-[#E31E24] to-[#B71C1C] hover:from-[#B71C1C] hover:to-[#E31E24] text-white shadow-md hover:shadow-lg transition-all duration-300"
           >
             <Plus className="w-5 h-5 mr-2" />
@@ -440,7 +455,7 @@ export default function Cotizaciones() {
                 </p>
                 {!searchTerm && filterEstado === "all" && (
                   <Button
-                    onClick={() => setShowForm(true)}
+                    onClick={handleNuevaCotizacion}
                     className="bg-gradient-to-r from-[#E31E24] to-[#B71C1C] text-white"
                   >
                     <Plus className="w-5 h-5 mr-2" />
@@ -454,14 +469,16 @@ export default function Cotizaciones() {
       </div>
 
       {/* Form Dialog */}
-      <Dialog open={showForm} onOpenChange={setShowForm}>
+      <Dialog open={showForm} onOpenChange={(open) => open ? setShowForm(true) : handleCloseForm()}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold">
-              {editingCotizacion ? `Nueva versión de ${numeroCotizacion(editingCotizacion)}` : 'Nueva Cotización'}
+              {modoEdicionDirecta
+                ? `Editar ${numeroCotizacion(editingCotizacion)}`
+                : editingCotizacion ? `Nueva versión de ${numeroCotizacion(editingCotizacion)}` : 'Nueva Cotización'}
             </DialogTitle>
           </DialogHeader>
-          <CotizacionForm cotizacion={editingCotizacion} onClose={handleCloseForm} />
+          <CotizacionForm cotizacion={editingCotizacion} modoEdicionDirecta={modoEdicionDirecta} onClose={handleCloseForm} />
         </DialogContent>
       </Dialog>
 
@@ -472,7 +489,11 @@ export default function Cotizaciones() {
             <DialogTitle className="text-2xl font-bold">Detalle de Cotización</DialogTitle>
           </DialogHeader>
           {selectedCotizacion && (
-            <CotizacionDetalle cotizacion={selectedCotizacion} onNuevaVersion={handleNuevaVersion} />
+            <CotizacionDetalle
+              cotizacion={selectedCotizacion}
+              onNuevaVersion={handleNuevaVersion}
+              onEditar={handleEditarCotizacion}
+            />
           )}
         </DialogContent>
       </Dialog>

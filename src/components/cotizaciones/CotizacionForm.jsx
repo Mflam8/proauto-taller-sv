@@ -17,14 +17,16 @@ import ServicioItem from "@/components/cotizaciones/ServicioItem";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cargarConCache, estaEnLinea, encolar, esErrorDeRed, guardarCache } from "@/lib/offline";
 import { numeroCotizacion, payloadCotizacion } from "@/lib/documentosCorreo";
+import { revisarEdicionCotizacion } from "@/lib/cotizacionEditable";
 
-export default function CotizacionForm({ cotizacion, onClose }) {
+export default function CotizacionForm({ cotizacion, onClose, modoEdicionDirecta = false }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [guardando, setGuardando] = useState(false);
 
-  // Cuando viene una cotización anterior, se crea una versión nueva (la anterior queda en el historial).
-  const esNuevaVersion = !!cotizacion;
+  const esEdicionDirecta = !!cotizacion && modoEdicionDirecta;
+  // Las cotizaciones no editables conservan el flujo de crear una versión nueva.
+  const esNuevaVersion = !!cotizacion && !esEdicionDirecta;
 
   const [mostrarAltaCliente, setMostrarAltaCliente] = useState(false);
   const [mostrarAltaVehiculo, setMostrarAltaVehiculo] = useState(false);
@@ -172,6 +174,21 @@ export default function CotizacionForm({ cotizacion, onClose }) {
     onClose();
   };
 
+  const guardarEdicionEnTelefono = (datos) => {
+    encolar({
+      tipo: "cotizacion-actualizar",
+      registro_id: cotizacion.id,
+      datos,
+      descripcion: "Edición de cotización",
+    });
+    queryClient.invalidateQueries({ queryKey: ['cotizaciones'] });
+    toast({
+      title: "Edición guardada en el teléfono",
+      description: "Se actualizará cuando vuelva la conexión, si la cotización sigue pendiente y sin factura.",
+    });
+    onClose();
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const problema = validar();
@@ -191,41 +208,53 @@ export default function CotizacionForm({ cotizacion, onClose }) {
         });
         return;
       }
-      guardarEnTelefono(datos);
+      if (esEdicionDirecta) guardarEdicionEnTelefono(datos);
+      else guardarEnTelefono(datos);
       return;
     }
 
     setGuardando(true);
     try {
-      // El número lo asigna el servidor para que sea único.
-      const resNumero = await base44.functions.invoke('generarNumeroCotizacion', {});
-      const numero = resNumero.data?.numero_cotizacion;
-      if (!numero) throw new Error("No se pudo asignar el número de cotización.");
+      let guardada;
+      if (esEdicionDirecta) {
+        const revision = await revisarEdicionCotizacion(cotizacion.id);
+        if (!revision.editable) {
+          throw new Error("Solo se puede editar una cotización pendiente y sin factura asociada.");
+        }
+        guardada = await base44.entities.Cotizacion.update(cotizacion.id, datos);
+      } else {
+        const resNumero = await base44.functions.invoke('generarNumeroCotizacion', {});
+        const nuevoNumero = resNumero.data?.numero_cotizacion;
+        if (!nuevoNumero) throw new Error("No se pudo asignar el número de cotización.");
 
-      const nueva = await base44.entities.Cotizacion.create({
-        ...datos,
-        numero_cotizacion: numero,
-        version: esNuevaVersion ? (Number(cotizacion.version) || 1) + 1 : 1,
-        cotizacion_origen_id: esNuevaVersion ? (cotizacion.cotizacion_origen_id || cotizacion.id) : undefined,
-        vigente: true,
-      });
-
-      // La versión anterior se conserva intacta, solo se marca como reemplazada.
-      if (esNuevaVersion) {
-        await base44.entities.Cotizacion.update(cotizacion.id, {
-          vigente: false,
-          reemplazada_por_id: nueva.id,
+        guardada = await base44.entities.Cotizacion.create({
+          ...datos,
+          numero_cotizacion: nuevoNumero,
+          version: esNuevaVersion ? (Number(cotizacion.version) || 1) + 1 : 1,
+          cotizacion_origen_id: esNuevaVersion ? (cotizacion.cotizacion_origen_id || cotizacion.id) : undefined,
+          vigente: true,
         });
+
+        if (esNuevaVersion) {
+          await base44.entities.Cotizacion.update(cotizacion.id, {
+            vigente: false,
+            reemplazada_por_id: guardada.id,
+          });
+        }
       }
 
-      const clienteCotizacion = clientes.find((item) => item.id === nueva.cliente_id);
-      const vehiculoCotizacion = vehiculos.find((item) => item.id === nueva.vehiculo_id);
+      const numero = numeroCotizacion(guardada);
+      const clienteCotizacion = clientes.find((item) => item.id === guardada.cliente_id);
+      const vehiculoCotizacion = vehiculos.find((item) => item.id === guardada.vehiculo_id);
       const [resultadoCorreo, resultadoDrive] = await Promise.allSettled([
         base44.functions.invoke(
           "enviarCotizacionPDF",
-          payloadCotizacion(nueva, clienteCotizacion, vehiculoCotizacion, "proautotallersv@gmail.com")
+          payloadCotizacion(guardada, clienteCotizacion, vehiculoCotizacion, "proautotallersv@gmail.com")
         ),
-        base44.functions.invoke("archivarCotizacionDrive", { cotizacion_id: nueva.id }),
+        base44.functions.invoke("archivarCotizacionDrive", {
+          cotizacion_id: guardada.id,
+          refresh: esEdicionDirecta,
+        }),
       ]);
       const errorCorreoInterno = resultadoCorreo.status === "rejected"
         ? resultadoCorreo.reason?.response?.data?.error || resultadoCorreo.reason?.message || "Error de correo"
@@ -239,8 +268,8 @@ export default function CotizacionForm({ cotizacion, onClose }) {
         variant: errorCorreoInterno || errorDrive ? "destructive" : undefined,
         title: errorCorreoInterno || errorDrive
           ? "Cotización guardada con acciones pendientes"
-          : esNuevaVersion ? "Nueva versión guardada, enviada y archivada" : "Cotización guardada, enviada y archivada",
-        description: `Número ${numero}. ${errorCorreoInterno
+          : esEdicionDirecta ? "Cotización actualizada y sincronizada" : esNuevaVersion ? "Nueva versión guardada, enviada y archivada" : "Cotización guardada, enviada y archivada",
+        description: `${esEdicionDirecta ? "Cotización actualizada." : `Número ${numero}.`} ${errorCorreoInterno
           ? `No se envió la copia al taller: ${errorCorreoInterno}.`
           : "Copia enviada al taller."} ${errorDrive
           ? `No se archivó en Drive: ${errorDrive}.`
@@ -249,7 +278,8 @@ export default function CotizacionForm({ cotizacion, onClose }) {
       onClose();
     } catch (error) {
       if (!esNuevaVersion && esErrorDeRed(error)) {
-        guardarEnTelefono(datos);
+        if (esEdicionDirecta) guardarEdicionEnTelefono(datos);
+        else guardarEnTelefono(datos);
       } else {
         toast({
           variant: "destructive",
@@ -265,6 +295,11 @@ export default function CotizacionForm({ cotizacion, onClose }) {
   return (
     <>
     <form onSubmit={handleSubmit} className="space-y-5">
+      {esEdicionDirecta && (
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+          Esta cotización se actualizará sin cambiar su número. Solo se permite mientras siga pendiente y sin factura asociada.
+        </div>
+      )}
       {esNuevaVersion && (
         <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           <History className="mt-0.5 h-4 w-4 shrink-0" />
@@ -284,7 +319,7 @@ export default function CotizacionForm({ cotizacion, onClose }) {
             <div className="space-y-2">
               <Label className="text-sm font-semibold text-gray-700">Número de Cotización</Label>
               <Input
-                value={esNuevaVersion ? "Se asigna un número nuevo al guardar" : "Se asigna al guardar"}
+                value={esEdicionDirecta ? numeroCotizacion(cotizacion) : esNuevaVersion ? "Se asigna un número nuevo al guardar" : "Se asigna al guardar"}
                 readOnly
                 className="h-11 border-gray-300 bg-gray-50 text-gray-600"
               />
@@ -451,7 +486,7 @@ export default function CotizacionForm({ cotizacion, onClose }) {
           className="bg-gradient-to-r from-[#E31E24] to-[#B71C1C] text-white shadow-md hover:from-[#B71C1C] hover:to-[#E31E24]"
         >
           {guardando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-          {guardando ? 'Guardando...' : estaEnLinea() ? 'Guardar Cotización' : 'Guardar en el teléfono'}
+          {guardando ? 'Guardando...' : esEdicionDirecta ? estaEnLinea() ? 'Actualizar cotización' : 'Guardar edición en el teléfono' : estaEnLinea() ? 'Guardar Cotización' : 'Guardar en el teléfono'}
         </Button>
       </div>
     </form>

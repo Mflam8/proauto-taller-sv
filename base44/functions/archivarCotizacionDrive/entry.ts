@@ -17,13 +17,14 @@ export default async function (req: Request): Promise<Response> {
 
     const body = await req.json().catch(() => ({}));
     const cotizacionId = typeof body.cotizacion_id === 'string' ? body.cotizacion_id.trim() : '';
+    const refrescar = body.refresh === true;
     if (!cotizacionId) return Response.json({ error: 'Falta la cotización' }, { status: 400 });
 
     const cotizacion = await base44.entities.Cotizacion.get(cotizacionId).catch((error: any) =>
       error.status === 404 ? null : Promise.reject(error)
     );
     if (!cotizacion) return Response.json({ error: 'Cotización no encontrada' }, { status: 404 });
-    if (cotizacion.drive_file_id && cotizacion.drive_web_view_link) {
+    if (cotizacion.drive_file_id && cotizacion.drive_web_view_link && !refrescar) {
       return Response.json({
         success: true,
         already_archived: true,
@@ -48,6 +49,32 @@ export default async function (req: Request): Promise<Response> {
     const { accessToken } = await base44.asServiceRole.connectors.getConnection('googledrive');
     let fileId = cotizacion.drive_file_id;
     let webViewLink = cotizacion.drive_web_view_link;
+
+    if (fileId && refrescar) {
+      const pdfBase64 = await construirCotizacionPdf(jsPDF, {
+        cotizacion: { ...cotizacion, fecha: cotizacion.created_date },
+        cliente,
+        vehiculo,
+      });
+      const pdfBytes = Uint8Array.from(atob(pdfBase64), (character) => character.charCodeAt(0));
+      const updateResponse = await fetch(
+        `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media&supportsAllDrives=true&fields=id,webViewLink`,
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/pdf',
+          },
+          body: new Blob([pdfBytes], { type: 'application/pdf' }),
+          signal: AbortSignal.timeout(30000),
+        }
+      );
+      if (!updateResponse.ok) {
+        return Response.json({ error: `Google Drive no pudo actualizar el PDF: ${await updateResponse.text()}` }, { status: 502 });
+      }
+      const updatedFile = await updateResponse.json();
+      webViewLink = updatedFile.webViewLink || webViewLink || `https://drive.google.com/file/d/${fileId}/view?usp=sharing`;
+    }
 
     if (!fileId) {
       const pdfBase64 = await construirCotizacionPdf(jsPDF, {
