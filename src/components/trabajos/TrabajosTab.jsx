@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Plus, Trash2, CheckCircle, Clock, Wrench, ShieldCheck, Camera, Loader2, Receipt } from "lucide-react";
 import GastoForm from "@/components/gastos/GastoForm";
+import FacturaProveedorTrabajo from "@/components/trabajos/FacturaProveedorTrabajo";
 import FotoRecepcion from "@/components/inspeccion/FotoRecepcion";
 import { puedeDefinirCostos, esTecnico } from "@/lib/permissions";
 
@@ -397,6 +398,9 @@ export default function TrabajosTab({ expediente, empleados, onTotalesChange }) 
                 </Button>
               )}
               {t.precio_ajustado_por && <p className="text-[11px] text-green-700 mt-1">Revisado por: {t.precio_ajustado_por}{t.motivo_ajuste_precio ? ` · ${t.motivo_ajuste_precio}` : ""}</p>}
+              {t.tipo === "Insumo" && esSupervisor && (
+                <FacturaProveedorTrabajo trabajo={t} onUpdated={refetch} />
+              )}
               <div className="mt-3 space-y-2">
                 <p className="text-xs font-semibold text-gray-700">Evidencia fotográfica final</p>
                 {Array.isArray(t.evidencia_urls) && t.evidencia_urls.length > 0 ? (

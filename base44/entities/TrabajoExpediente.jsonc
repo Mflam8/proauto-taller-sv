@@ -89,6 +89,14 @@
         "type": "string"
       }
     },
+    "factura_proveedor_uri": {
+      "type": "string",
+      "description": "URI privado de la factura del proveedor adjunta a este trabajo o insumo"
+    },
+    "factura_proveedor_nombre": {
+      "type": "string",
+      "description": "Nombre del archivo privado de la factura del proveedor"
+    },
     "prueba_final": {
       "type": "string",
       "description": "Resultado de prueba de funcionamiento"
